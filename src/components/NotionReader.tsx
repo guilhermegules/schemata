@@ -1,8 +1,19 @@
 "use client";
 
+import { ArrowLeft, Plus } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import type { NotionBlockItem, NotionPageDetail } from "@/types/notion";
+
+type NoteBlockType = "paragraph" | "heading_2" | "bulleted_list_item" | "to_do";
+
+const ADD_NOTE_ACTIONS: ReadonlyArray<{ type: NoteBlockType; label: string }> = [
+  { type: "paragraph", label: "Paragraph" },
+  { type: "heading_2", label: "Heading" },
+  { type: "bulleted_list_item", label: "Bullet" },
+  { type: "to_do", label: "To-do" },
+];
 
 interface NotionReaderProps {
   pageDetail: NotionPageDetail;
@@ -102,10 +113,31 @@ export function NotionReader({ pageDetail, diagramId, onCollapse }: NotionReader
     setIsEditing(false);
   };
 
+  const handleAddBlock = (type: NoteBlockType) => {
+    setIsEditing(true);
+    setBlocks((prev) => [
+      ...prev,
+      {
+        id: `new-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        type,
+        content: "",
+        hasChildren: false,
+      },
+    ]);
+  };
+
   return (
     <div className="flex h-full flex-col bg-zinc-50 dark:bg-zinc-900 border-r border-zinc-200 dark:border-zinc-800">
       <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 px-4 py-2.5 bg-white dark:bg-zinc-950 gap-2">
         <div className="flex items-center gap-2 overflow-hidden flex-1 min-w-0">
+          <Link
+            href="/"
+            title="Back to Home"
+            className="inline-flex items-center gap-1 rounded-md border border-zinc-200 dark:border-zinc-800 px-2 py-1 text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition flex-shrink-0"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Home</span>
+          </Link>
           <span className="text-lg flex-shrink-0">{pageDetail.page.icon || "📄"}</span>
           {isEditing ? (
             <input
@@ -276,11 +308,42 @@ export function NotionReader({ pageDetail, diagramId, onCollapse }: NotionReader
                       Embed: {block.content}
                     </div>
                   )}
+                  {block.type === "to_do" && (
+                    <div className="flex items-start gap-2 text-zinc-700 dark:text-zinc-300">
+                      <span className="mt-1 h-3.5 w-3.5 rounded border border-zinc-400 dark:border-zinc-600 flex-shrink-0" />
+                      <span>{block.content}</span>
+                    </div>
+                  )}
+                  {(block.type === "quote" || block.type === "callout") && (
+                    <blockquote className="border-l-2 border-zinc-400 dark:border-zinc-600 pl-3 italic text-zinc-600 dark:text-zinc-300">
+                      {block.content}
+                    </blockquote>
+                  )}
+                  {block.type === "code" && (
+                    <pre className="rounded bg-zinc-100 dark:bg-zinc-800 p-2.5 text-xs font-mono text-zinc-800 dark:text-zinc-200 overflow-x-auto">
+                      {block.content}
+                    </pre>
+                  )}
                 </>
               )}
             </div>
           ))
         )}
+
+        <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-medium text-zinc-400 mr-1">Add note:</span>
+          {ADD_NOTE_ACTIONS.map(({ type, label }) => (
+            <button
+              key={type}
+              type="button"
+              onClick={() => handleAddBlock(type)}
+              className="inline-flex items-center gap-1 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2 py-1 text-xs text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700 transition"
+            >
+              <Plus className="h-3 w-3" />
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );
