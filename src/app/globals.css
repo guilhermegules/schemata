@@ -20,3 +20,158 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   overflow: hidden;
 }
+
+.schemata-md-editor .ProseMirror {
+  outline: none;
+  min-height: 240px;
+  font-size: 0.925rem;
+  line-height: 1.65;
+  color: #27272a;
+}
+
+.dark .schemata-md-editor .ProseMirror {
+  color: #e4e4e7;
+}
+
+.schemata-md-editor .ProseMirror h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.3;
+  margin-top: 1.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.schemata-md-editor .ProseMirror h2 {
+  font-size: 1.2rem;
+  font-weight: 600;
+  line-height: 1.35;
+  margin-top: 1rem;
+  margin-bottom: 0.4rem;
+}
+
+.schemata-md-editor .ProseMirror h3 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin-top: 0.85rem;
+  margin-bottom: 0.35rem;
+}
+
+.schemata-md-editor .ProseMirror p {
+  margin-bottom: 0.65rem;
+}
+
+.schemata-md-editor .ProseMirror ul {
+  list-style-type: disc;
+  padding-left: 1.35rem;
+  margin-bottom: 0.65rem;
+}
+
+.schemata-md-editor .ProseMirror ol {
+  list-style-type: decimal;
+  padding-left: 1.35rem;
+  margin-bottom: 0.65rem;
+}
+
+.schemata-md-editor .ProseMirror ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0;
+}
+
+.schemata-md-editor .ProseMirror ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.schemata-md-editor .ProseMirror ul[data-type="taskList"] li > label {
+  margin-top: 0.25rem;
+  user-select: none;
+}
+
+.schemata-md-editor .ProseMirror ul[data-type="taskList"] li > div {
+  flex: 1;
+}
+
+.schemata-md-editor .ProseMirror blockquote {
+  border-left: 3px solid #a1a1aa;
+  padding-left: 0.85rem;
+  font-style: italic;
+  color: #52525b;
+  margin: 0.75rem 0;
+}
+
+.dark .schemata-md-editor .ProseMirror blockquote {
+  border-left-color: #52525b;
+  color: #a1a1aa;
+}
+
+.schemata-md-editor .ProseMirror code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85em;
+  background-color: #f4f4f5;
+  padding: 0.15rem 0.35rem;
+  border-radius: 0.25rem;
+}
+
+.schemata-md-editor .ProseMirror pre {
+  background-color: #f4f4f5;
+  border-radius: 0.375rem;
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  margin: 0.75rem 0;
+}
+
+.schemata-md-editor .ProseMirror pre code {
+  background: none;
+  padding: 0;
+  font-size: 0.82rem;
+}
+
+.dark .schemata-md-editor .ProseMirror code {
+  background-color: #27272a;
+}
+
+.dark .schemata-md-editor .ProseMirror pre {
+  background-color: #18181b;
+}
+
+.dark .schemata-md-editor .ProseMirror pre code {
+  background: none;
+}
+
+.schemata-md-editor .ProseMirror hr {
+  border-color: #e4e4e7;
+  margin: 1rem 0;
+}
+
+.dark .schemata-md-editor .ProseMirror hr {
+  border-color: #27272a;
+}
+
+.schemata-md-editor .ProseMirror a {
+  color: #2563eb;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.schemata-md-editor .ProseMirror a:hover {
+  color: #1d4ed8;
+}
+
+.dark .schemata-md-editor .ProseMirror a {
+  color: #60a5fa;
+}
+
+.dark .schemata-md-editor .ProseMirror a:hover {
+  color: #93c5fd;
+}
+
+.schemata-md-editor .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: #a1a1aa;
+  pointer-events: none;
+  height: 0;
+}
