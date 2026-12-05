@@ -24,6 +24,9 @@ export interface NotionBlockItem {
 export interface NotionPageDetail {
   page: NotionPageSummary;
   blocks: NotionBlockItem[];
+  markdown?: string;
+  markdownTruncated?: boolean;
+  unknownBlockIds?: string[];
   linkedDiagramId?: string;
   excalidrawData?: PersistedExcalidrawScene;
 }
@@ -43,10 +46,20 @@ export interface NotionUpdateBlockItem {
 
 export interface NotionUpdatePagePayload {
   title?: string;
+  markdown?: string;
   blocks?: NotionUpdateBlockItem[];
+}
+
+export interface NotionMarkdownWarning {
+  code: string;
+  message: string;
 }
 
 export interface NotionUpdatePageResult {
   updatedTitle?: string;
   updatedBlockCount: number;
+  markdownUpdated?: boolean;
+  markdownTruncated?: boolean;
+  unknownBlockIds?: string[];
+  warnings?: NotionMarkdownWarning[];
 }
