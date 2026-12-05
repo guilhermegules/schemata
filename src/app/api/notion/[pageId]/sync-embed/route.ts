@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth, isAdminUser } from "@/lib/auth";
-import { upsertNotionEmbedBlock } from "@/lib/notion";
+import { isValidNotionId, upsertNotionEmbedBlock } from "@/lib/notion";
 
 export async function POST(req: Request, { params }: { params: Promise<{ pageId: string }> }) {
   const session = await auth();
@@ -19,7 +19,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ pageId:
     }
 
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-    const embedUrl = `${baseUrl}/embed/${diagramId}`;
+    const embedKey = isValidNotionId(pageId) ? pageId : diagramId;
+    const embedUrl = `${baseUrl}/embed/${embedKey}`;
 
     const result = await upsertNotionEmbedBlock(pageId, embedUrl);
 

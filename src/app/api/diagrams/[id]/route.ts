@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { auth, isAdminUser } from "@/lib/auth";
 import { diagramService } from "@/lib/diagram-service";
+import { saveNotionExcalidrawData } from "@/lib/notion";
+import type { DiagramUpdateInput } from "@/types/diagram";
+
+interface DiagramSavePayload extends DiagramUpdateInput {
+  notionPageId?: string;
+}
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -13,7 +19,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   return NextResponse.json(diagram, { status: 200 });
 }
 
-export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+async function handleDiagramSave(req: Request, params: Promise<{ id: string }>) {
   const session = await auth();
   if (process.env.ADMIN_EMAIL && (!session || !isAdminUser(session.user?.email))) {
     return NextResponse.json({ error: "Unauthorized: Admin access required" }, { status: 401 });
@@ -21,11 +27,32 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
   const { id } = await params;
   try {
-    const body = await req.json();
-    const updated = await diagramService.update(id, body);
+    const body = (await req.json()) as DiagramSavePayload;
+    let updated = await diagramService.update(id, body);
+
+    if (!updated && body.notionPageId) {
+      const existingByPage = await diagramService.getByNotionPageId(body.notionPageId);
+      if (existingByPage) {
+        updated = await diagramService.update(existingByPage.id, body);
+      } else {
+        updated = await diagramService.create({
+          title: body.title || "Architecture Diagram",
+          notionPageId: body.notionPageId,
+          elements: body.elements,
+          appState: body.appState,
+        });
+      }
+    }
 
     if (!updated) {
       return NextResponse.json({ error: "Diagram not found" }, { status: 404 });
+    }
+
+    if (body.elements !== undefined || body.appState !== undefined) {
+      await saveNotionExcalidrawData(updated.notionPageId, {
+        elements: updated.elements,
+        appState: updated.appState,
+      });
     }
 
     return NextResponse.json(updated, { status: 200 });
@@ -33,4 +60,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const message = err instanceof Error ? err.message : "Failed to update diagram";
     return NextResponse.json({ error: message }, { status: 400 });
   }
+}
+
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  return handleDiagramSave(req, params);
+}
+
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  return handleDiagramSave(req, params);
 }
