@@ -5,6 +5,7 @@ import type {
   NotionPageSummary,
   NotionUpdatePagePayload,
   NotionUpdatePageResult,
+  PersistedExcalidrawScene,
 } from "@/types/notion";
 
 interface MinimalRichTextItem {
@@ -28,6 +29,7 @@ interface RawNotionPage {
     {
       type?: string;
       title?: MinimalRichTextItem[];
+      rich_text?: MinimalRichTextItem[];
       [key: string]: unknown;
     }
   >;
@@ -59,6 +61,9 @@ interface RawNotionBlock {
 
 const DEFAULT_PAGE_TITLE = "Untitled Architecture Note";
 const DEFAULT_PAGE_ICON = "📄";
+const EXCALIDRAW_DATA_PROPERTY = "Excalidraw Data";
+const NOTION_RICH_TEXT_CHUNK_SIZE = 2000;
+const MAX_NOTION_RICH_TEXT_CHUNKS = 100;
 
 const ALLOWED_TEXT_BLOCK_TYPES = [
   "paragraph",
@@ -253,6 +258,19 @@ function mapRawPageToSummary(item: RawNotionPage): NotionPageSummary {
   };
 }
 
+async function resolveDataSourceId(client: Client, databaseId: string): Promise<string> {
+  const cleanDbId = normalizeNotionId(databaseId);
+  const database = (await client.databases.retrieve({
+    database_id: cleanDbId,
+  })) as { data_sources?: Array<{ id: string }> };
+
+  const primaryDataSourceId = database.data_sources?.[0]?.id;
+  if (!primaryDataSourceId) {
+    throw new Error(`Notion database ${cleanDbId} has no accessible data sources.`);
+  }
+  return primaryDataSourceId;
+}
+
 export async function listNotionDatabasePages(): Promise<NotionPageSummary[]> {
   const client = getNotionClient();
   const databaseId = process.env.NOTION_DATABASE_ID;
@@ -262,12 +280,12 @@ export async function listNotionDatabasePages(): Promise<NotionPageSummary[]> {
   }
 
   if (databaseId) {
-    const cleanDbId = normalizeNotionId(databaseId);
-    const response = await client.request<{ results?: RawNotionPage[] }>({
-      path: `databases/${cleanDbId}/query`,
-      method: "post",
-      body: { page_size: 50 },
-    });
+    const dataSourceId = await resolveDataSourceId(client, databaseId);
+    const response = (await client.dataSources.query({
+      data_source_id: dataSourceId,
+      page_size: 50,
+      result_type: "page",
+    })) as { results?: RawNotionPage[] };
     return (response.results || []).map(mapRawPageToSummary);
   }
 
@@ -313,8 +331,8 @@ export async function createNotionPage(input: {
   }
 
   const parent = databaseId
-    ? { database_id: normalizeNotionId(databaseId) }
-    : { page_id: normalizeNotionId(parentPageId as string) };
+    ? { type: "data_source_id" as const, data_source_id: await resolveDataSourceId(client, databaseId) }
+    : { type: "page_id" as const, page_id: normalizeNotionId(parentPageId as string) };
 
   const created = (await client.pages.create({
     parent: parent as unknown as never,
@@ -327,6 +345,75 @@ export async function createNotionPage(input: {
   })) as RawNotionPage;
 
   return mapRawPageToSummary(created);
+}
+
+function parseExcalidrawProperty(
+  properties?: RawNotionPage["properties"]
+): PersistedExcalidrawScene | undefined {
+  if (!properties) return undefined;
+  const prop = properties[EXCALIDRAW_DATA_PROPERTY];
+  if (prop?.type !== "rich_text" || !Array.isArray(prop.rich_text)) {
+    return undefined;
+  }
+
+  const rawJson = formatRichText(prop.rich_text).trim();
+  if (!rawJson) {
+    return { elements: [] };
+  }
+
+  try {
+    const parsed = JSON.parse(rawJson) as Partial<PersistedExcalidrawScene>;
+    if (!parsed || !Array.isArray(parsed.elements)) {
+      return { elements: [] };
+    }
+    return {
+      elements: parsed.elements,
+      appState: parsed.appState,
+    };
+  } catch {
+    return { elements: [] };
+  }
+}
+
+export async function saveNotionExcalidrawData(
+  pageId: string,
+  scene: PersistedExcalidrawScene
+): Promise<boolean> {
+  const client = getNotionClient();
+  if (!client || !isValidNotionId(pageId)) {
+    return false;
+  }
+
+  const activeElements = scene.elements.filter((el) => !el.isDeleted);
+  const serialized = JSON.stringify({
+    elements: activeElements,
+    appState: scene.appState,
+  });
+
+  const maxChars = NOTION_RICH_TEXT_CHUNK_SIZE * MAX_NOTION_RICH_TEXT_CHUNKS;
+  if (serialized.length > maxChars) {
+    throw new Error(`Excalidraw diagram exceeds Notion property size limit (${maxChars} chars).`);
+  }
+
+  const chunks: Array<{ type: "text"; text: { content: string } }> = [];
+  for (let i = 0; i < serialized.length; i += NOTION_RICH_TEXT_CHUNK_SIZE) {
+    chunks.push({
+      type: "text",
+      text: { content: serialized.slice(i, i + NOTION_RICH_TEXT_CHUNK_SIZE) },
+    });
+  }
+
+  const cleanPageId = normalizeNotionId(pageId);
+  await client.pages.update({
+    page_id: cleanPageId,
+    properties: {
+      [EXCALIDRAW_DATA_PROPERTY]: {
+        rich_text: chunks,
+      },
+    } as unknown as never,
+  });
+
+  return true;
 }
 
 export async function getNotionPageDetail(pageId: string): Promise<NotionPageDetail> {
@@ -406,6 +493,7 @@ export async function getNotionPageDetail(pageId: string): Promise<NotionPageDet
       url: pageUrl,
     },
     blocks,
+    excalidrawData: parseExcalidrawProperty(rawPage.properties),
   };
 }
 

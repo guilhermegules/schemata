@@ -41,6 +41,7 @@ const Excalidraw = dynamic(
 
 interface ExcalidrawWrapperProps {
   diagramId: string;
+  notionPageId?: string;
   initialElements?: readonly ExcalidrawElement[];
   initialAppState?: Partial<AppStatePersisted>;
   isReadOnly?: boolean;
@@ -49,6 +50,7 @@ interface ExcalidrawWrapperProps {
 
 export function ExcalidrawWrapper({
   diagramId,
+  notionPageId,
   initialElements = [],
   initialAppState,
   isReadOnly = false,
@@ -65,6 +67,15 @@ export function ExcalidrawWrapper({
       ? { ...initialAppState, gridSize: initialAppState.gridSize ?? undefined }
       : {}) as Partial<AppState>,
   });
+  const initialSanitizedState = sanitizeAppState(
+    initialAppState as Record<string, unknown> | undefined
+  );
+  const lastSavedSnapshotRef = useRef<string>(
+    JSON.stringify({
+      elements: initialElements.filter((el) => !el.isDeleted),
+      appState: initialSanitizedState,
+    })
+  );
   const hasPendingChangesRef = useRef<boolean>(false);
 
   const saveDiagram = useCallback(
@@ -72,8 +83,9 @@ export function ExcalidrawWrapper({
       if (isReadOnly) return;
       setSaveStatus("saving");
 
-      const sanitizedState = sanitizeAppState(appState as Record<string, unknown>);
+      const sanitizedState = sanitizeAppState(appState as unknown as Record<string, unknown>);
       const payload = {
+        ...(notionPageId ? { notionPageId } : {}),
         elements,
         appState: sanitizedState,
       };
@@ -90,20 +102,25 @@ export function ExcalidrawWrapper({
         }
 
         hasPendingChangesRef.current = false;
+        lastSavedSnapshotRef.current = JSON.stringify({
+          elements: elements.filter((el) => !el.isDeleted),
+          appState: sanitizedState,
+        });
         setSaveStatus("saved");
         setTimeout(() => setSaveStatus("idle"), 2500);
       } catch {
         setSaveStatus("error");
       }
     },
-    [diagramId, isReadOnly]
+    [diagramId, isReadOnly, notionPageId]
   );
 
   const flushViaBeacon = useCallback(() => {
     if (!hasPendingChangesRef.current || isReadOnly) return;
     const { elements, appState } = latestDataRef.current;
-    const sanitizedState = sanitizeAppState(appState as Record<string, unknown>);
+    const sanitizedState = sanitizeAppState(appState as unknown as Record<string, unknown>);
     const payload = JSON.stringify({
+      ...(notionPageId ? { notionPageId } : {}),
       elements,
       appState: sanitizedState,
     });
@@ -111,7 +128,7 @@ export function ExcalidrawWrapper({
     const blob = new Blob([payload], { type: "application/json" });
     navigator.sendBeacon(`/api/diagrams/${diagramId}`, blob);
     hasPendingChangesRef.current = false;
-  }, [diagramId, isReadOnly]);
+  }, [diagramId, isReadOnly, notionPageId]);
 
   useEffect(() => {
     const handleVisibilityChange = () => {
@@ -143,6 +160,15 @@ export function ExcalidrawWrapper({
   ) => {
     if (isReadOnly) return;
 
+    const sanitizedState = sanitizeAppState(appState as unknown as Record<string, unknown>);
+    const nextSnapshot = JSON.stringify({
+      elements: elements.filter((el) => !el.isDeleted),
+      appState: sanitizedState,
+    });
+    if (nextSnapshot === lastSavedSnapshotRef.current) {
+      return;
+    }
+
     latestDataRef.current = { elements, appState };
     hasPendingChangesRef.current = true;
 
@@ -154,10 +180,6 @@ export function ExcalidrawWrapper({
       saveDiagram(elements, appState);
     }, 2000);
   };
-
-  const initialSanitizedState = sanitizeAppState(
-    initialAppState as Record<string, unknown> | undefined
-  );
 
   return (
     <div className="relative h-full w-full">

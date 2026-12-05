@@ -88,6 +88,7 @@ export function WorkspaceLayout({ pageDetail, diagram }: WorkspaceLayoutProps) {
       <div className="h-full flex-1">
         <ExcalidrawWrapper
           diagramId={diagram.id}
+          notionPageId={pageDetail.page.id}
           initialElements={diagram.elements}
           initialAppState={diagram.appState}
           theme={resolvedTheme}

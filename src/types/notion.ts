@@ -1,3 +1,11 @@
+import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import type { AppStatePersisted } from "@/types/diagram";
+
+export interface PersistedExcalidrawScene {
+  elements: readonly ExcalidrawElement[];
+  appState?: Partial<AppStatePersisted>;
+}
+
 export interface NotionPageSummary {
   id: string;
   title: string;
@@ -17,6 +25,7 @@ export interface NotionPageDetail {
   page: NotionPageSummary;
   blocks: NotionBlockItem[];
   linkedDiagramId?: string;
+  excalidrawData?: PersistedExcalidrawScene;
 }
 
 export interface NotionSyncEmbedResponse {
