@@ -34,7 +34,7 @@ export async function PATCH(
 
   try {
     const body = (await req.json()) as unknown;
-    if (typeof body !== "object" || body === null) {
+    if (typeof body !== "object" || body === null || Array.isArray(body)) {
       return NextResponse.json(
         { error: "Invalid request payload: must be an object" },
         { status: 400 }
@@ -43,11 +43,16 @@ export async function PATCH(
 
     const payload = body as {
       title?: unknown;
+      markdown?: unknown;
       blocks?: unknown;
     };
 
     if (payload.title !== undefined && typeof payload.title !== "string") {
       return NextResponse.json({ error: "Invalid title: must be a string" }, { status: 400 });
+    }
+
+    if (payload.markdown !== undefined && typeof payload.markdown !== "string") {
+      return NextResponse.json({ error: "Invalid markdown: must be a string" }, { status: 400 });
     }
 
     if (payload.blocks !== undefined && !Array.isArray(payload.blocks)) {
@@ -56,6 +61,7 @@ export async function PATCH(
 
     const validatedPayload: NotionUpdatePagePayload = {
       ...(typeof payload.title === "string" ? { title: payload.title } : {}),
+      ...(typeof payload.markdown === "string" ? { markdown: payload.markdown } : {}),
       ...(Array.isArray(payload.blocks)
         ? { blocks: payload.blocks as NotionUpdateBlockItem[] }
         : {}),
