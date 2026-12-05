@@ -1,4 +1,5 @@
 import { Client } from "@notionhq/client";
+import { blocksToMarkdown, preserveNotionEmbeds } from "@/lib/notion-markdown";
 import type {
   NotionBlockItem,
   NotionPageDetail,
@@ -7,6 +8,8 @@ import type {
   NotionUpdatePageResult,
   PersistedExcalidrawScene,
 } from "@/types/notion";
+
+export { blocksToMarkdown } from "@/lib/notion-markdown";
 
 interface MinimalRichTextItem {
   plain_text?: string;
@@ -100,6 +103,8 @@ const mockPageStore = new Map<string, NotionPageDetail>([
           hasChildren: false,
         },
       ],
+      markdown:
+        "# System Overview\n\nThis document describes the high-level service interaction and component boundary contracts.",
     },
   ],
   [
@@ -121,6 +126,8 @@ const mockPageStore = new Map<string, NotionPageDetail>([
           hasChildren: false,
         },
       ],
+      markdown:
+        "# Ingestion Pipeline\n\nAsync worker pool processing incoming events with idempotency keys.",
     },
   ],
 ]);
@@ -326,12 +333,16 @@ export async function createNotionPage(input: {
           hasChildren: false,
         },
       ],
+      markdown: "Start writing your architecture notes here...",
     });
     return page;
   }
 
   const parent = databaseId
-    ? { type: "data_source_id" as const, data_source_id: await resolveDataSourceId(client, databaseId) }
+    ? {
+        type: "data_source_id" as const,
+        data_source_id: await resolveDataSourceId(client, databaseId),
+      }
     : { type: "page_id" as const, page_id: normalizeNotionId(parentPageId as string) };
 
   const created = (await client.pages.create({
@@ -424,6 +435,29 @@ export async function getNotionPageDetail(pageId: string): Promise<NotionPageDet
     if (existing) {
       return existing;
     }
+    const fallbackBlocks: NotionBlockItem[] = [
+      { id: "b1", type: "heading_1", content: "System Overview", hasChildren: false },
+      {
+        id: "b2",
+        type: "paragraph",
+        content:
+          "This document describes the high-level service interaction and component boundary contracts.",
+        hasChildren: false,
+      },
+      { id: "b3", type: "heading_2", content: "Component Boundaries", hasChildren: false },
+      {
+        id: "b4",
+        type: "bulleted_list_item",
+        content: "Edge Gateway Router",
+        hasChildren: false,
+      },
+      {
+        id: "b5",
+        type: "bulleted_list_item",
+        content: "Async Worker Ingestion Pool",
+        hasChildren: false,
+      },
+    ];
     return {
       page: {
         id: pageId,
@@ -432,40 +466,24 @@ export async function getNotionPageDetail(pageId: string): Promise<NotionPageDet
         lastEditedTime: new Date().toISOString(),
         url: `https://notion.so/${pageId}`,
       },
-      blocks: [
-        { id: "b1", type: "heading_1", content: "System Overview", hasChildren: false },
-        {
-          id: "b2",
-          type: "paragraph",
-          content:
-            "This document describes the high-level service interaction and component boundary contracts.",
-          hasChildren: false,
-        },
-        { id: "b3", type: "heading_2", content: "Component Boundaries", hasChildren: false },
-        {
-          id: "b4",
-          type: "bulleted_list_item",
-          content: "Edge Gateway Router",
-          hasChildren: false,
-        },
-        {
-          id: "b5",
-          type: "bulleted_list_item",
-          content: "Async Worker Ingestion Pool",
-          hasChildren: false,
-        },
-      ],
+      blocks: fallbackBlocks,
+      markdown: blocksToMarkdown(fallbackBlocks),
     };
   }
 
   const cleanPageId = normalizeNotionId(pageId);
 
-  const [rawPage, blocksResponse] = await Promise.all([
+  const [rawPage, blocksResponse, markdownResponse] = await Promise.all([
     client.pages.retrieve({ page_id: cleanPageId }) as Promise<RawNotionPage>,
     client.blocks.children.list({
       block_id: cleanPageId,
       page_size: 100,
     }) as Promise<{ results?: RawNotionBlock[] }>,
+    typeof client.pages.retrieveMarkdown === "function"
+      ? client.pages
+          .retrieveMarkdown({ page_id: cleanPageId, markdown_version: "v2" })
+          .catch(() => null)
+      : Promise.resolve(null),
   ]);
 
   const title = extractPageTitle(rawPage.properties);
@@ -493,6 +511,9 @@ export async function getNotionPageDetail(pageId: string): Promise<NotionPageDet
       url: pageUrl,
     },
     blocks,
+    markdown: markdownResponse?.markdown ?? blocksToMarkdown(blocks),
+    markdownTruncated: markdownResponse?.truncated,
+    unknownBlockIds: markdownResponse?.unknown_block_ids,
     excalidrawData: parseExcalidrawProperty(rawPage.properties),
   };
 }
@@ -586,11 +607,19 @@ export async function updateNotionPageContent(
       }
     }
 
-    mockPageStore.set(pageId, { page: nextPage, blocks: nextBlocks });
+    const nextMarkdown =
+      updates.markdown !== undefined
+        ? preserveNotionEmbeds(existing.markdown ?? "", updates.markdown)
+        : Array.isArray(updates.blocks)
+          ? blocksToMarkdown(nextBlocks)
+          : existing.markdown;
+
+    mockPageStore.set(pageId, { page: nextPage, blocks: nextBlocks, markdown: nextMarkdown });
 
     return {
       updatedTitle: updates.title,
       updatedBlockCount: updates.blocks?.length || 0,
+      ...(updates.markdown !== undefined ? { markdownUpdated: true } : {}),
     };
   }
 
@@ -614,6 +643,39 @@ export async function updateNotionPageContent(
     });
 
     updatedTitle = updates.title;
+  }
+
+  if (updates.markdown !== undefined) {
+    const currentMarkdownResponse =
+      typeof client.pages.retrieveMarkdown === "function"
+        ? await client.pages
+            .retrieveMarkdown({ page_id: cleanPageId, markdown_version: "v2" })
+            .catch(() => null)
+        : null;
+
+    const safeMarkdown = preserveNotionEmbeds(
+      currentMarkdownResponse?.markdown ?? "",
+      updates.markdown
+    );
+
+    const updateResponse = await client.pages.updateMarkdown({
+      page_id: cleanPageId,
+      markdown_version: "v2",
+      type: "replace_content",
+      replace_content: {
+        new_str: safeMarkdown,
+        allow_deleting_content: false,
+      },
+    });
+
+    return {
+      updatedTitle,
+      updatedBlockCount: 0,
+      markdownUpdated: true,
+      markdownTruncated: updateResponse.truncated,
+      unknownBlockIds: updateResponse.unknown_block_ids,
+      warnings: updateResponse.warnings,
+    };
   }
 
   let updatedBlockCount = 0;
