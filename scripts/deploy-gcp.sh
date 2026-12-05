@@ -80,4 +80,4 @@ SERVICE_URL=$(gcloud run services describe "${SERVICE_NAME}" --platform=managed 
 
 echo "✅ Schemata deployed successfully!"
 echo "Service URL: ${SERVICE_URL}"
-echo "Next step: Set NEXT_PUBLIC_APP_URL=${SERVICE_URL} and add your NOTION_TOKEN and AUTH secrets in Secret Manager or Cloud Run env vars."
+echo "Next step: Set NEXT_PUBLIC_APP_URL=${SERVICE_URL} and add your NOTION_API_KEY and AUTH secrets in Secret Manager or Cloud Run env vars."

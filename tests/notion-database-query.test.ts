@@ -28,21 +28,18 @@ import { createNotionPage, listNotionDatabasePages } from "@/lib/notion";
 
 describe("Notion Database Data Source API (2026-03-11)", () => {
   const originalApiKey = process.env.NOTION_API_KEY;
-  const originalToken = process.env.NOTION_TOKEN;
   const originalDbId = process.env.NOTION_DATABASE_ID;
   const originalParentPageId = process.env.NOTION_PARENT_PAGE_ID;
 
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.NOTION_API_KEY = "ntn_live_test_token";
-    delete process.env.NOTION_TOKEN;
     process.env.NOTION_DATABASE_ID = "42d20184f9e581ddaf89ca1c7ad7cf05";
     delete process.env.NOTION_PARENT_PAGE_ID;
   });
 
   afterEach(() => {
     process.env.NOTION_API_KEY = originalApiKey;
-    process.env.NOTION_TOKEN = originalToken;
     process.env.NOTION_DATABASE_ID = originalDbId;
     process.env.NOTION_PARENT_PAGE_ID = originalParentPageId;
   });

@@ -132,12 +132,12 @@ export function isValidNotionId(id: string): boolean {
 }
 
 function getNotionClient(): Client | null {
-  const token = process.env.NOTION_API_KEY || process.env.NOTION_TOKEN;
-  if (!token || token.startsWith("ntn_mock_")) {
+  const apiKey = process.env.NOTION_API_KEY;
+  if (!apiKey || apiKey.startsWith("ntn_mock_")) {
     return null;
   }
   return new Client({
-    auth: token,
+    auth: apiKey,
     notionVersion: "2026-03-11",
   });
 }

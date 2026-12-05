@@ -9,20 +9,17 @@ import {
 
 describe("Notion Mock ID Handling & Validation", () => {
   const originalApiKey = process.env.NOTION_API_KEY;
-  const originalToken = process.env.NOTION_TOKEN;
   const originalDbId = process.env.NOTION_DATABASE_ID;
   const originalParentPageId = process.env.NOTION_PARENT_PAGE_ID;
 
   beforeEach(() => {
     process.env.NOTION_API_KEY = "ntn_mock_api_key_test_value";
-    delete process.env.NOTION_TOKEN;
     delete process.env.NOTION_DATABASE_ID;
     delete process.env.NOTION_PARENT_PAGE_ID;
   });
 
   afterEach(() => {
     process.env.NOTION_API_KEY = originalApiKey;
-    process.env.NOTION_TOKEN = originalToken;
     process.env.NOTION_DATABASE_ID = originalDbId;
     process.env.NOTION_PARENT_PAGE_ID = originalParentPageId;
   });

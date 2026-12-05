@@ -33,19 +33,16 @@ import { toNormalizedZoom } from "@/types/diagram";
 
 describe("Notion Excalidraw Data Persistence", () => {
   const originalApiKey = process.env.NOTION_API_KEY;
-  const originalToken = process.env.NOTION_TOKEN;
   const originalAdminEmail = process.env.ADMIN_EMAIL;
 
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.NOTION_API_KEY = "ntn_live_test_token";
-    delete process.env.NOTION_TOKEN;
     delete process.env.ADMIN_EMAIL;
   });
 
   afterEach(() => {
     process.env.NOTION_API_KEY = originalApiKey;
-    process.env.NOTION_TOKEN = originalToken;
     process.env.ADMIN_EMAIL = originalAdminEmail;
   });
 

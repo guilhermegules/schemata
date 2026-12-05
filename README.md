@@ -23,10 +23,10 @@ Schemata stores architecture notes as pages inside a single Notion database and 
 
 ### Required Database Properties
 
-| Property Name | Notion Type | Required | Purpose |
-| --- | --- | --- | --- |
-| **Title** (e.g. `Name`) | `Title` | Yes | Standard Notion title column. Displayed as the note title in the dashboard and workspace. |
-| `Excalidraw Data` | `Text` (`rich_text`) | Yes (for diagram persistence) | **Exact name required (case-sensitive).** Stores serialized Excalidraw scene JSON (`elements` and `appState`) split into 2,000-character rich-text chunks (up to 100 chunks / 200,000 characters per diagram). |
+| Property Name           | Notion Type          | Required                      | Purpose                                                                                                                                                                                                        |
+| ----------------------- | -------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Title** (e.g. `Name`) | `Title`              | Yes                           | Standard Notion title column. Displayed as the note title in the dashboard and workspace.                                                                                                                      |
+| `Excalidraw Data`       | `Text` (`rich_text`) | Yes (for diagram persistence) | **Exact name required (case-sensitive).** Stores serialized Excalidraw scene JSON (`elements` and `appState`) split into 2,000-character rich-text chunks (up to 100 chunks / 200,000 characters per diagram). |
 
 ### Page Metadata & Body Blocks
 
@@ -38,7 +38,7 @@ Schemata stores architecture notes as pages inside a single Notion database and 
 ### Notion Integration Setup
 
 1. Create an internal integration at [developers.notion.com](https://www.notion.so/my-integrations) with **Read content**, **Update content**, and **Insert content** capabilities.
-2. Copy the integration secret into `NOTION_API_KEY` (or `NOTION_TOKEN`).
+2. Copy the integration secret into `NOTION_API_KEY`.
 3. Create (or open) your Notion database, add the `Excalidraw Data` (`Text`) property, and connect your integration via **••• → Connections → Connect to**.
 4. Copy the 32-character database ID from the database URL into `NOTION_DATABASE_ID` (hyphens optional).
    - If `NOTION_DATABASE_ID` is omitted, listing pages falls back to Notion workspace search and creating pages uses `NOTION_PARENT_PAGE_ID` if configured.
@@ -57,7 +57,7 @@ cp .env.example .env
 
 Fill in the required variables:
 
-- `NOTION_API_KEY` (or `NOTION_TOKEN`): Notion Internal Integration Secret
+- `NOTION_API_KEY`: Notion Internal Integration Secret
 - `NOTION_DATABASE_ID`: Target database storing architecture notes (see [Notion Database Structure](#%EF%B8%8F-notion-database-structure))
 - `GCP_PROJECT_ID`: Google Cloud Platform Project ID
 - `GCS_BUCKET_NAME`: Bucket for binary assets
