@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowLeft, Plus } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -133,9 +134,16 @@ export function NotionReader({ pageDetail, diagramId, onCollapse }: NotionReader
           <Link
             href="/"
             title="Back to Home"
-            className="inline-flex items-center gap-1 rounded-md border border-zinc-200 dark:border-zinc-800 px-2 py-1 text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition flex-shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 dark:border-zinc-800 px-2 py-1 text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition flex-shrink-0"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
+            <Image
+              src="/logo.png"
+              alt="Schemata logo"
+              width={16}
+              height={16}
+              className="h-4 w-4 object-contain dark:invert"
+            />
             <span className="hidden sm:inline">Home</span>
           </Link>
           <span className="text-lg flex-shrink-0">{pageDetail.page.icon || "📄"}</span>

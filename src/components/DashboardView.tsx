@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, ExternalLink, Loader2, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type React from "react";
@@ -175,13 +176,23 @@ export function DashboardView({
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 p-6 sm:p-8">
       <div className="mx-auto max-w-5xl">
         <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-200 dark:border-zinc-800 pb-5">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-              Schemata
-            </h1>
-            <p className="text-sm text-zinc-500">
-              Personal Architecture Documentation &amp; Diagram Studio
-            </p>
+          <div className="flex items-center gap-3">
+            <Image
+              src="/logo.png"
+              alt="Schemata logo"
+              width={40}
+              height={40}
+              priority
+              className="h-10 w-10 flex-shrink-0 object-contain dark:invert"
+            />
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+                Schemata
+              </h1>
+              <p className="text-sm text-zinc-500">
+                Personal Architecture Documentation &amp; Diagram Studio
+              </p>
+            </div>
           </div>
 
           <div className="flex items-center gap-3">

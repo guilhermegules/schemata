@@ -49,6 +49,7 @@ describe("DashboardView Component", () => {
 
     // Assert
     expect(html).toContain("Schemata");
+    expect(html).toContain("Schemata logo");
     expect(html).toContain("Core System Architecture");
     expect(html).toContain("Legacy Monolith Notes");
     expect(html).toContain("New Page");
