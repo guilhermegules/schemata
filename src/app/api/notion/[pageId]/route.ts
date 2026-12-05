@@ -3,7 +3,10 @@ import { diagramService } from "@/lib/diagram-service";
 import { getNotionPageDetail, updateNotionPageContent } from "@/lib/notion";
 import type { NotionUpdateBlockItem, NotionUpdatePagePayload } from "@/types/notion";
 
-export async function GET(_req: Request, { params }: { params: Promise<{ pageId: string }> }) {
+export async function GET(
+  _req: Request,
+  { params }: { params: Promise<{ pageId: string }> }
+): Promise<NextResponse> {
   const { pageId } = await params;
 
   try {
@@ -23,7 +26,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ pageId:
   }
 }
 
-export async function PATCH(req: Request, { params }: { params: Promise<{ pageId: string }> }) {
+export async function PATCH(
+  req: Request,
+  { params }: { params: Promise<{ pageId: string }> }
+): Promise<NextResponse> {
   const { pageId } = await params;
 
   try {
@@ -56,6 +62,15 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ pageId
     };
 
     const result = await updateNotionPageContent(pageId, validatedPayload);
+
+    if (result.updatedTitle !== undefined) {
+      const linkedDiagram = await diagramService.getByNotionPageId(pageId);
+      if (linkedDiagram) {
+        await diagramService.update(linkedDiagram.id, {
+          title: `${result.updatedTitle} Architecture`,
+        });
+      }
+    }
 
     return NextResponse.json(
       {
