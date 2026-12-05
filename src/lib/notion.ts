@@ -57,9 +57,78 @@ interface RawNotionBlock {
   };
 }
 
+const DEFAULT_PAGE_TITLE = "Untitled Architecture Note";
+const DEFAULT_PAGE_ICON = "📄";
+
+const ALLOWED_TEXT_BLOCK_TYPES = [
+  "paragraph",
+  "heading_1",
+  "heading_2",
+  "heading_3",
+  "bulleted_list_item",
+  "numbered_list_item",
+  "to_do",
+  "toggle",
+  "quote",
+  "callout",
+  "code",
+];
+
+const mockPageStore = new Map<string, NotionPageDetail>([
+  [
+    "mock-page-1",
+    {
+      page: {
+        id: "mock-page-1",
+        title: "Platform Core Architecture",
+        icon: "🏗️",
+        lastEditedTime: new Date().toISOString(),
+        url: "https://notion.so/mock-page-1",
+      },
+      blocks: [
+        { id: "b1", type: "heading_1", content: "System Overview", hasChildren: false },
+        {
+          id: "b2",
+          type: "paragraph",
+          content:
+            "This document describes the high-level service interaction and component boundary contracts.",
+          hasChildren: false,
+        },
+      ],
+    },
+  ],
+  [
+    "mock-page-2",
+    {
+      page: {
+        id: "mock-page-2",
+        title: "Ingestion Pipeline ADR",
+        icon: "⚡",
+        lastEditedTime: new Date().toISOString(),
+        url: "https://notion.so/mock-page-2",
+      },
+      blocks: [
+        { id: "b1", type: "heading_1", content: "Ingestion Pipeline", hasChildren: false },
+        {
+          id: "b2",
+          type: "paragraph",
+          content: "Async worker pool processing incoming events with idempotency keys.",
+          hasChildren: false,
+        },
+      ],
+    },
+  ],
+]);
+
+export function isValidNotionId(id: string): boolean {
+  if (!id || typeof id !== "string") return false;
+  const clean = id.replace(/-/g, "");
+  return /^[0-9a-f]{32}$/i.test(clean);
+}
+
 function getNotionClient(): Client | null {
   const token = process.env.NOTION_API_KEY || process.env.NOTION_TOKEN;
-  if (!token) {
+  if (!token || token.startsWith("ntn_mock_")) {
     return null;
   }
   return new Client({
@@ -174,58 +243,100 @@ function findTitlePropertyName(properties?: RawNotionPage["properties"]): string
   return "title";
 }
 
+function mapRawPageToSummary(item: RawNotionPage): NotionPageSummary {
+  return {
+    id: item.id,
+    title: extractPageTitle(item.properties),
+    icon: item.icon?.type === "emoji" ? item.icon.emoji : DEFAULT_PAGE_ICON,
+    lastEditedTime: item.last_edited_time || new Date().toISOString(),
+    url: item.url || `https://notion.so/${item.id}`,
+  };
+}
+
 export async function listNotionDatabasePages(): Promise<NotionPageSummary[]> {
   const client = getNotionClient();
   const databaseId = process.env.NOTION_DATABASE_ID;
 
-  if (!client || !databaseId) {
-    return [
-      {
-        id: "mock-page-1",
-        title: "Platform Core Architecture",
-        icon: "🏗️",
-        lastEditedTime: new Date().toISOString(),
-        url: "https://notion.so/mock-page-1",
-      },
-      {
-        id: "mock-page-2",
-        title: "Ingestion Pipeline ADR",
-        icon: "⚡",
-        lastEditedTime: new Date().toISOString(),
-        url: "https://notion.so/mock-page-2",
-      },
-    ];
+  if (!client) {
+    return Array.from(mockPageStore.values()).map((entry) => entry.page);
   }
 
-  const cleanDbId = normalizeNotionId(databaseId);
-  const response = await client.request<{ results?: RawNotionPage[] }>({
-    path: `databases/${cleanDbId}/query`,
-    method: "post",
-    body: { page_size: 50 },
-  });
-
-  const pages: NotionPageSummary[] = [];
-
-  for (const item of response.results || []) {
-    const title = extractPageTitle(item.properties);
-    const iconEmoji = item.icon?.type === "emoji" ? item.icon.emoji : "📄";
-
-    pages.push({
-      id: item.id,
-      title,
-      icon: iconEmoji,
-      lastEditedTime: item.last_edited_time || new Date().toISOString(),
-      url: item.url || `https://notion.so/${item.id}`,
+  if (databaseId) {
+    const cleanDbId = normalizeNotionId(databaseId);
+    const response = await client.request<{ results?: RawNotionPage[] }>({
+      path: `databases/${cleanDbId}/query`,
+      method: "post",
+      body: { page_size: 50 },
     });
+    return (response.results || []).map(mapRawPageToSummary);
   }
 
-  return pages;
+  const searchResponse = (await client.search({
+    filter: { value: "page", property: "object" },
+    page_size: 50,
+  })) as { results?: RawNotionPage[] };
+
+  return (searchResponse.results || []).map(mapRawPageToSummary);
+}
+
+export async function createNotionPage(input: {
+  title: string;
+  icon?: string;
+}): Promise<NotionPageSummary> {
+  const trimmedTitle = input.title.trim() || DEFAULT_PAGE_TITLE;
+  const icon = input.icon?.trim() || DEFAULT_PAGE_ICON;
+  const client = getNotionClient();
+  const databaseId = process.env.NOTION_DATABASE_ID;
+  const parentPageId = process.env.NOTION_PARENT_PAGE_ID;
+
+  if (!client || (!databaseId && !parentPageId)) {
+    const id = `mock-page-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const page: NotionPageSummary = {
+      id,
+      title: trimmedTitle,
+      icon,
+      lastEditedTime: new Date().toISOString(),
+      url: `https://notion.so/${id}`,
+    };
+    mockPageStore.set(id, {
+      page,
+      blocks: [
+        {
+          id: `b-${Date.now()}`,
+          type: "paragraph",
+          content: "Start writing your architecture notes here...",
+          hasChildren: false,
+        },
+      ],
+    });
+    return page;
+  }
+
+  const parent = databaseId
+    ? { database_id: normalizeNotionId(databaseId) }
+    : { page_id: normalizeNotionId(parentPageId as string) };
+
+  const created = (await client.pages.create({
+    parent: parent as unknown as never,
+    icon: { type: "emoji", emoji: icon } as unknown as never,
+    properties: {
+      title: {
+        title: [{ type: "text", text: { content: trimmedTitle } }],
+      },
+    } as unknown as never,
+  })) as RawNotionPage;
+
+  return mapRawPageToSummary(created);
 }
 
 export async function getNotionPageDetail(pageId: string): Promise<NotionPageDetail> {
   const client = getNotionClient();
 
-  if (!client) {
+  if (!client || !isValidNotionId(pageId)) {
+    const existing = mockPageStore.get(pageId);
+    if (existing) {
+      return existing;
+    }
     return {
       page: {
         id: pageId,
@@ -271,7 +382,7 @@ export async function getNotionPageDetail(pageId: string): Promise<NotionPageDet
   ]);
 
   const title = extractPageTitle(rawPage.properties);
-  const iconEmoji = rawPage.icon?.type === "emoji" ? rawPage.icon.emoji : "📄";
+  const iconEmoji = rawPage.icon?.type === "emoji" ? rawPage.icon.emoji : DEFAULT_PAGE_ICON;
   const pageUrl = rawPage.url || `https://notion.so/${cleanPageId}`;
   const lastEditedTime = rawPage.last_edited_time || new Date().toISOString();
 
@@ -303,7 +414,7 @@ export async function upsertNotionEmbedBlock(
   embedUrl: string
 ): Promise<{ action: "updated" | "appended"; blockId: string }> {
   const client = getNotionClient();
-  if (!client) {
+  if (!client || !isValidNotionId(pageId)) {
     return { action: "appended", blockId: "mock-embed-block-id" };
   }
 
@@ -350,7 +461,45 @@ export async function updateNotionPageContent(
   updates: NotionUpdatePagePayload
 ): Promise<NotionUpdatePageResult> {
   const client = getNotionClient();
-  if (!client) {
+  if (!client || !isValidNotionId(pageId)) {
+    const existing = mockPageStore.get(pageId) ?? {
+      page: {
+        id: pageId,
+        title: updates.title ?? "Sample Notion Document",
+        icon: DEFAULT_PAGE_ICON,
+        lastEditedTime: new Date().toISOString(),
+        url: `https://notion.so/${pageId}`,
+      },
+      blocks: [],
+    };
+
+    const nextPage: NotionPageSummary = {
+      ...existing.page,
+      title: updates.title !== undefined ? updates.title : existing.page.title,
+      lastEditedTime: new Date().toISOString(),
+    };
+
+    let nextBlocks = [...existing.blocks];
+    if (Array.isArray(updates.blocks)) {
+      const updatedMap = new Map(updates.blocks.map((b) => [b.id, b]));
+      nextBlocks = nextBlocks.map((b) => {
+        const match = updatedMap.get(b.id);
+        return match ? { ...b, type: match.type, content: match.content } : b;
+      });
+      for (const b of updates.blocks) {
+        if (b.id.startsWith("new-")) {
+          nextBlocks.push({
+            id: `mock-block-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            type: b.type,
+            content: b.content,
+            hasChildren: false,
+          });
+        }
+      }
+    }
+
+    mockPageStore.set(pageId, { page: nextPage, blocks: nextBlocks });
+
     return {
       updatedTitle: updates.title,
       updatedBlockCount: updates.blocks?.length || 0,
@@ -382,30 +531,30 @@ export async function updateNotionPageContent(
   let updatedBlockCount = 0;
   if (Array.isArray(updates.blocks)) {
     for (const b of updates.blocks) {
-      const richText = [{ type: "text", text: { content: b.content } }];
-      const allowedTextTypes = [
-        "paragraph",
-        "heading_1",
-        "heading_2",
-        "heading_3",
-        "bulleted_list_item",
-        "numbered_list_item",
-        "to_do",
-        "toggle",
-        "quote",
-        "callout",
-        "code",
-      ];
-
-      if (!allowedTextTypes.includes(b.type)) {
+      if (!ALLOWED_TEXT_BLOCK_TYPES.includes(b.type)) {
         continue;
       }
 
+      const richText = [{ type: "text", text: { content: b.content } }];
+
       try {
-        await client.blocks.update({
-          block_id: b.id,
-          [b.type]: { rich_text: richText },
-        } as unknown as never);
+        if (b.id.startsWith("new-")) {
+          await client.blocks.children.append({
+            block_id: cleanPageId,
+            children: [
+              {
+                object: "block",
+                type: b.type,
+                [b.type]: { rich_text: richText },
+              } as unknown as never,
+            ],
+          });
+        } else {
+          await client.blocks.update({
+            block_id: b.id,
+            [b.type]: { rich_text: richText },
+          } as unknown as never);
+        }
         updatedBlockCount++;
       } catch (err) {
         console.warn(`Failed to update block ${b.id}:`, err);
