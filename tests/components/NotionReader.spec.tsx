@@ -1,4 +1,3 @@
-import React from "react";
 import ReactDOMServer from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { NotionReader } from "@/components/NotionReader";
@@ -7,7 +6,7 @@ import type { NotionPageDetail } from "@/types/notion";
 const SAFE_SYNC_WARNING_COPY =
   "Some Notion blocks were truncated or unsupported in Markdown view. Safe sync is enabled to protect child pages and embeds.";
 
-describe("NotionReader Component", () => {
+describe("NotionReader Container", () => {
   const basePage: NotionPageDetail["page"] = {
     id: "page-test",
     title: "System Spec Document",
@@ -23,7 +22,7 @@ describe("NotionReader Component", () => {
       markdown: "# Overview\n\nPlatform architecture notes.",
     };
 
-    const html = ReactDOMServer.renderToString(React.createElement(NotionReader, { pageDetail }));
+    const html = ReactDOMServer.renderToString(<NotionReader pageDetail={pageDetail} />);
 
     expect(html).toContain('aria-label="Notion Page Title"');
     expect(html).toContain('value="System Spec Document"');
@@ -41,11 +40,7 @@ describe("NotionReader Component", () => {
     };
 
     const html = ReactDOMServer.renderToString(
-      React.createElement(NotionReader, {
-        pageDetail,
-        diagramId: "diag-42",
-        onCollapse: () => {},
-      })
+      <NotionReader pageDetail={pageDetail} diagramId="diag-42" onCollapse={() => {}} />
     );
 
     expect(html).toContain('href="/"');
@@ -67,7 +62,7 @@ describe("NotionReader Component", () => {
       ],
     };
 
-    const html = ReactDOMServer.renderToString(React.createElement(NotionReader, { pageDetail }));
+    const html = ReactDOMServer.renderToString(<NotionReader pageDetail={pageDetail} />);
 
     expect(html).toContain("- [ ] Verify schema migration");
     expect(html).toContain("&gt; Design for failure.");
@@ -97,14 +92,12 @@ describe("NotionReader Component", () => {
     };
 
     const truncatedHtml = ReactDOMServer.renderToString(
-      React.createElement(NotionReader, { pageDetail: truncatedDetail })
+      <NotionReader pageDetail={truncatedDetail} />
     );
     const unknownBlocksHtml = ReactDOMServer.renderToString(
-      React.createElement(NotionReader, { pageDetail: unknownBlocksDetail })
+      <NotionReader pageDetail={unknownBlocksDetail} />
     );
-    const cleanHtml = ReactDOMServer.renderToString(
-      React.createElement(NotionReader, { pageDetail: cleanDetail })
-    );
+    const cleanHtml = ReactDOMServer.renderToString(<NotionReader pageDetail={cleanDetail} />);
 
     expect(truncatedHtml).toContain(SAFE_SYNC_WARNING_COPY);
     expect(unknownBlocksHtml).toContain(SAFE_SYNC_WARNING_COPY);

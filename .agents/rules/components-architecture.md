@@ -57,7 +57,21 @@ Any stateful or interactive component must be split into three dedicated layers:
 
 ---
 
-## 4. File Naming Convention
+## 4. Mirrored Test Structure (`tests/`)
+
+Every unit and component test must mirror the exact directory structure and filename of its implementation under `src/`, using the `.spec.ts` or `.spec.tsx` suffix:
+
+- `src/components/<Feature>.tsx` → `tests/components/<Feature>.spec.tsx`
+- `src/components/<Feature>View.tsx` → `tests/components/<Feature>View.spec.tsx`
+- `src/hooks/use<Feature>.ts` → `tests/hooks/use<Feature>.spec.ts`
+- `src/services/<domain>-service.ts` → `tests/services/<domain>-service.spec.ts`
+- `src/utils/<name>.ts` → `tests/utils/<name>.spec.ts`
+
+Do not place new unit tests flat at the root of `tests/` when a corresponding `src/<layer>/...` path exists.
+
+---
+
+## 5. File Naming Convention
 
 - Never use `snake_case` filenames anywhere in `src/` or `tests/` (enforced by workspace invariants).
 - Use:
