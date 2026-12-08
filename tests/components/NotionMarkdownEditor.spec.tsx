@@ -1,19 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
-import React from "react";
 import ReactDOMServer from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { NotionMarkdownEditor } from "@/components/NotionMarkdownEditor";
 
-describe("NotionMarkdownEditor", () => {
+describe("NotionMarkdownEditor Container", () => {
   it("test_should_render_ssr_markdown_fallback_and_raw_mode_toggle_button", () => {
     const initialMarkdown = "# Architecture\n\nSee https://schemata.dev";
 
     const html = ReactDOMServer.renderToString(
-      React.createElement(NotionMarkdownEditor, {
-        initialMarkdown,
-        onChange: () => {},
-      })
+      <NotionMarkdownEditor initialMarkdown={initialMarkdown} onChange={() => {}} />
     );
 
     expect(html).toContain("schemata-md-editor");
@@ -24,15 +20,12 @@ describe("NotionMarkdownEditor", () => {
   });
 
   it("test_should_render_placeholder_when_initial_markdown_is_empty", () => {
-    const initialMarkdown = "";
-    const placeholder = "Custom empty prompt";
-
     const html = ReactDOMServer.renderToString(
-      React.createElement(NotionMarkdownEditor, {
-        initialMarkdown,
-        placeholder,
-        onChange: () => {},
-      })
+      <NotionMarkdownEditor
+        initialMarkdown=""
+        placeholder="Custom empty prompt"
+        onChange={() => {}}
+      />
     );
 
     expect(html).toContain("Custom empty prompt");
