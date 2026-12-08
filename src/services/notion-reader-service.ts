@@ -3,42 +3,7 @@ import type {
   SaveNotionPageResponse,
   SyncEmbedResponse,
 } from "@/types/notion-reader";
-import type { SyncEmbedAction } from "@/types/notion-reader-status";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === "string");
-}
-
-function isSyncEmbedAction(value: unknown): value is SyncEmbedAction {
-  return value === "updated" || value === "appended";
-}
-
-function parseSaveNotionPageResponse(raw: unknown): SaveNotionPageResponse {
-  if (!isRecord(raw)) {
-    return {};
-  }
-
-  return {
-    ...(typeof raw.markdownTruncated === "boolean"
-      ? { markdownTruncated: raw.markdownTruncated }
-      : {}),
-    ...(isStringArray(raw.unknownBlockIds) ? { unknownBlockIds: raw.unknownBlockIds } : {}),
-  };
-}
-
-function parseSyncEmbedResponse(raw: unknown): SyncEmbedResponse {
-  if (!isRecord(raw)) {
-    return {};
-  }
-
-  return {
-    ...(isSyncEmbedAction(raw.action) ? { action: raw.action } : {}),
-  };
-}
+import { parseSaveNotionPageResponse, parseSyncEmbedResponse } from "@/utils/notion-reader-parsers";
 
 export class NotionReaderService {
   private readonly fetchFn: typeof fetch;
