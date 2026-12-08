@@ -37,9 +37,13 @@ describe("Workspace Architecture Invariants", () => {
     // Arrange
     const invalidBodies = [
       null,
+      [],
       "plain-string",
       123,
       { title: 999 },
+      { markdown: 123 },
+      { markdown: null },
+      { markdown: ["a"] },
       { blocks: "not-an-array" },
       { blocks: 123 },
     ];
