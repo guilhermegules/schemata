@@ -20,6 +20,8 @@ export function useNotionMarkdownEditor({
   const [isRawMode, setIsRawMode] = useState(false);
   const [rawMarkdown, setRawMarkdown] = useState(initialMarkdown);
   const lastEmittedRef = useRef(initialMarkdown);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -45,7 +47,7 @@ export function useNotionMarkdownEditor({
       const nextMarkdown = activeEditor.getMarkdown();
       lastEmittedRef.current = nextMarkdown;
       setRawMarkdown(nextMarkdown);
-      onChange(nextMarkdown);
+      onChangeRef.current(nextMarkdown);
     },
   });
 

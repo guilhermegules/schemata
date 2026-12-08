@@ -101,4 +101,23 @@ describe("NotionReaderService", () => {
       "Failed to sync embed block"
     );
   });
+
+  it("test_should_not_bind_service_instance_as_this_when_calling_fetch", async () => {
+    const strictWindowFetch: typeof fetch = function (this: unknown) {
+      if (this !== undefined && this !== globalThis) {
+        throw new TypeError("Failed to execute 'fetch' on 'Window': Illegal invocation");
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ markdownTruncated: false }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      );
+    };
+    const service = new NotionReaderService(strictWindowFetch);
+
+    const result = await service.savePage("page-123", { markdown: "# Synced" });
+
+    expect(result).toEqual({ markdownTruncated: false });
+  });
 });

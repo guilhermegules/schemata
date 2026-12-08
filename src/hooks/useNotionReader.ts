@@ -39,6 +39,8 @@ export function useNotionReader({
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("idle");
   const [syncMessage, setSyncMessage] = useState<string>("");
 
+  const titleRef = useRef<string>(pageDetail.page.title);
+  const markdownRef = useRef<string>(initialMarkdown);
   const lastSavedRef = useRef<NotionReaderSavedSnapshot>({
     title: pageDetail.page.title,
     markdown: initialMarkdown,
@@ -50,6 +52,8 @@ export function useNotionReader({
   useEffect(() => {
     const nextMarkdown = resolveInitialMarkdown(pageDetail);
 
+    titleRef.current = pageDetail.page.title;
+    markdownRef.current = nextMarkdown;
     setTitle(pageDetail.page.title);
     setMarkdown(nextMarkdown);
     lastSavedRef.current = { title: pageDetail.page.title, markdown: nextMarkdown };
@@ -136,13 +140,15 @@ export function useNotionReader({
   };
 
   const handleTitleChange = (nextTitle: string) => {
+    titleRef.current = nextTitle;
     setTitle(nextTitle);
-    scheduleAutosave(nextTitle, markdown);
+    scheduleAutosave(nextTitle, markdownRef.current);
   };
 
   const handleMarkdownChange = (nextMarkdown: string) => {
+    markdownRef.current = nextMarkdown;
     setMarkdown(nextMarkdown);
-    scheduleAutosave(title, nextMarkdown);
+    scheduleAutosave(titleRef.current, nextMarkdown);
   };
 
   const handleManualSave = () => {
@@ -150,7 +156,7 @@ export function useNotionReader({
       clearTimeout(autosaveTimerRef.current);
       autosaveTimerRef.current = null;
     }
-    void persistChanges(title, markdown);
+    void persistChanges(titleRef.current, markdownRef.current);
   };
 
   const handleSyncToNotion = async () => {

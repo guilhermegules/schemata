@@ -86,6 +86,7 @@ export async function PATCH(
       { status: 200 }
     );
   } catch (err: unknown) {
+    console.error("Failed to update Notion page:", err);
     const message = err instanceof Error ? err.message : "Failed to update Notion page";
     return NextResponse.json({ error: message }, { status: 500 });
   }

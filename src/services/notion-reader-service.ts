@@ -5,15 +5,18 @@ import type {
 } from "@/types/notion-reader";
 import { parseSaveNotionPageResponse, parseSyncEmbedResponse } from "@/utils/notion-reader-parsers";
 
+const defaultFetch: typeof fetch = (...args) => globalThis.fetch(...args);
+
 export class NotionReaderService {
   private readonly fetchFn: typeof fetch;
 
-  constructor(fetchFn: typeof fetch = fetch) {
+  constructor(fetchFn: typeof fetch = defaultFetch) {
     this.fetchFn = fetchFn;
   }
 
   async savePage(pageId: string, payload: SaveNotionPageInput): Promise<SaveNotionPageResponse> {
-    const res = await this.fetchFn(`/api/notion/${pageId}`, {
+    const fetchFn = this.fetchFn;
+    const res = await fetchFn(`/api/notion/${pageId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -28,7 +31,8 @@ export class NotionReaderService {
   }
 
   async syncEmbed(pageId: string, diagramId: string): Promise<SyncEmbedResponse> {
-    const res = await this.fetchFn(`/api/notion/${pageId}/sync-embed`, {
+    const fetchFn = this.fetchFn;
+    const res = await fetchFn(`/api/notion/${pageId}/sync-embed`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ diagramId }),
