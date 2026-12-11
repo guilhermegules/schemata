@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
+import { getOptionalApiSession, requireApiSession } from "@/lib/api-auth";
 import { diagramService } from "@/lib/diagram-service";
 import { getNotionPageDetail, updateNotionPageContent } from "@/lib/notion";
+import { getUserNotionCredentials } from "@/lib/notion-credentials";
 import type { NotionUpdateBlockItem, NotionUpdatePagePayload } from "@/types/notion";
 
 export async function GET(
@@ -10,7 +12,9 @@ export async function GET(
   const { pageId } = await params;
 
   try {
-    const pageDetail = await getNotionPageDetail(pageId);
+    const session = await getOptionalApiSession();
+    const userCredentials = await getUserNotionCredentials(session?.user?.id);
+    const pageDetail = await getNotionPageDetail(pageId, userCredentials ?? undefined);
     const linkedDiagram = await diagramService.getByNotionPageId(pageId);
 
     return NextResponse.json(
@@ -30,6 +34,12 @@ export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ pageId: string }> }
 ): Promise<NextResponse> {
+  const authResult = await requireApiSession();
+  if (authResult.errorResponse) {
+    return authResult.errorResponse;
+  }
+  const { session } = authResult;
+
   const { pageId } = await params;
 
   try {
@@ -67,7 +77,12 @@ export async function PATCH(
         : {}),
     };
 
-    const result = await updateNotionPageContent(pageId, validatedPayload);
+    const userCredentials = await getUserNotionCredentials(session?.user?.id);
+    const result = await updateNotionPageContent(
+      pageId,
+      validatedPayload,
+      userCredentials ?? undefined
+    );
 
     if (result.updatedTitle !== undefined) {
       const linkedDiagram = await diagramService.getByNotionPageId(pageId);

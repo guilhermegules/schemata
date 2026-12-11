@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { auth, isAdminUser } from "@/lib/auth";
+import { requireApiSession } from "@/lib/api-auth";
 import { diagramService } from "@/lib/diagram-service";
 import { saveNotionExcalidrawData } from "@/lib/notion";
+import { getUserNotionCredentials } from "@/lib/notion-credentials";
 import type { DiagramUpdateInput } from "@/types/diagram";
 
 interface DiagramSavePayload extends DiagramUpdateInput {
@@ -20,10 +21,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 }
 
 async function handleDiagramSave(req: Request, params: Promise<{ id: string }>) {
-  const session = await auth();
-  if (process.env.ADMIN_EMAIL && (!session || !isAdminUser(session.user?.email))) {
-    return NextResponse.json({ error: "Unauthorized: Admin access required" }, { status: 401 });
+  const authResult = await requireApiSession();
+  if (authResult.errorResponse) {
+    return authResult.errorResponse;
   }
+  const { session } = authResult;
 
   const { id } = await params;
   try {
@@ -49,10 +51,15 @@ async function handleDiagramSave(req: Request, params: Promise<{ id: string }>) 
     }
 
     if (body.elements !== undefined || body.appState !== undefined) {
-      await saveNotionExcalidrawData(updated.notionPageId, {
-        elements: updated.elements,
-        appState: updated.appState,
-      });
+      const userCredentials = await getUserNotionCredentials(session?.user?.id);
+      await saveNotionExcalidrawData(
+        updated.notionPageId,
+        {
+          elements: updated.elements,
+          appState: updated.appState,
+        },
+        userCredentials ?? undefined
+      );
     }
 
     return NextResponse.json(updated, { status: 200 });

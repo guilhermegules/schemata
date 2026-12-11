@@ -2,14 +2,16 @@ import { notFound } from "next/navigation";
 import { WorkspaceLayout } from "@/components/WorkspaceLayout";
 import { diagramService } from "@/lib/diagram-service";
 import { getNotionPageDetail } from "@/lib/notion";
+import { requireNotionRouteSession } from "@/lib/route-session";
 
 export const dynamic = "force-dynamic";
 
 export default async function WorkspacePage({ params }: { params: Promise<{ pageId: string }> }) {
   const { pageId } = await params;
+  const { user, userCredentials } = await requireNotionRouteSession(`/workspace/${pageId}`);
 
   try {
-    const pageDetail = await getNotionPageDetail(pageId);
+    const pageDetail = await getNotionPageDetail(pageId, userCredentials);
     let diagram = await diagramService.getByNotionPageId(pageId);
 
     if (!diagram) {
@@ -27,7 +29,7 @@ export default async function WorkspacePage({ params }: { params: Promise<{ page
         })) ?? diagram;
     }
 
-    return <WorkspaceLayout pageDetail={pageDetail} diagram={diagram} />;
+    return <WorkspaceLayout pageDetail={pageDetail} diagram={diagram} user={user} />;
   } catch {
     notFound();
   }

@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { auth, isAdminUser } from "@/lib/auth";
+import { requireApiSession } from "@/lib/api-auth";
 import { uploadBinaryAsset } from "@/lib/gcs";
 
 export async function POST(req: Request) {
-  const session = await auth();
-  if (process.env.ADMIN_EMAIL && (!session || !isAdminUser(session.user?.email))) {
-    return NextResponse.json({ error: "Unauthorized: Admin access required" }, { status: 401 });
+  const authResult = await requireApiSession();
+  if (authResult.errorResponse) {
+    return authResult.errorResponse;
   }
 
   try {

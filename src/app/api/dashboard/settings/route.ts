@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { isAdminUser } from "@/lib/auth-guard";
+import { requireApiSession } from "@/lib/api-auth";
 import { getDashboardSettings, updateDashboardSettings } from "@/lib/dashboard-settings";
 
 export async function GET(): Promise<NextResponse> {
@@ -14,9 +13,9 @@ export async function GET(): Promise<NextResponse> {
 }
 
 export async function PUT(req: Request): Promise<NextResponse> {
-  const session = await auth();
-  if (!isAdminUser(session?.user?.email)) {
-    return NextResponse.json({ error: "Unauthorized: Admin access required" }, { status: 401 });
+  const authResult = await requireApiSession();
+  if (authResult.errorResponse) {
+    return authResult.errorResponse;
   }
 
   try {

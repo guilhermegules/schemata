@@ -43,6 +43,7 @@ export function getSafeCallbackUrl(callbackUrl?: string | null): string {
   if (
     !callbackUrl?.startsWith("/") ||
     callbackUrl.startsWith("//") ||
+    callbackUrl.startsWith("/\\") ||
     callbackUrl.startsWith("/login")
   ) {
     return "/";

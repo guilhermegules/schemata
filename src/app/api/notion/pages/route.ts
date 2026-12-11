@@ -1,15 +1,16 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { isAdminUser } from "@/lib/auth-guard";
+import { requireApiSession } from "@/lib/api-auth";
 import { diagramService } from "@/lib/diagram-service";
 import { createNotionPage } from "@/lib/notion";
+import { getUserNotionCredentials } from "@/lib/notion-credentials";
 
 export async function POST(req: Request): Promise<NextResponse> {
-  const session = await auth();
-  if (!isAdminUser(session?.user?.email)) {
-    return NextResponse.json({ error: "Unauthorized: Admin access required" }, { status: 401 });
+  const authResult = await requireApiSession();
+  if (authResult.errorResponse) {
+    return authResult.errorResponse;
   }
+  const { session } = authResult;
 
   try {
     const body = (await req.json()) as unknown;
@@ -25,10 +26,14 @@ export async function POST(req: Request): Promise<NextResponse> {
       );
     }
 
-    const page = await createNotionPage({
-      title: payload.title.trim(),
-      icon: typeof payload.icon === "string" ? payload.icon : undefined,
-    });
+    const userCredentials = await getUserNotionCredentials(session?.user?.id);
+    const page = await createNotionPage(
+      {
+        title: payload.title.trim(),
+        icon: typeof payload.icon === "string" ? payload.icon : undefined,
+      },
+      userCredentials ?? undefined
+    );
 
     const diagram = await diagramService.create({
       title: `${page.title} Architecture`,

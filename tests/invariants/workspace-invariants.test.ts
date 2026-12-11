@@ -1,6 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/auth", () => ({
+  auth: vi.fn().mockResolvedValue({
+    user: { id: "gh-1", name: "User", email: "user@example.com", image: null },
+  }),
+}));
+
 import { PATCH } from "@/app/api/notion/[pageId]/route";
 
 describe("Workspace Architecture Invariants", () => {
