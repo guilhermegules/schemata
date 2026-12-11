@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { isAuthorizedSession } from "@/lib/auth-guard";
+import { requireApiUserId } from "@/lib/api-auth";
 import { validateNotionCredentials } from "@/lib/notion";
 import {
   clearUserNotionCredentials,
@@ -9,32 +8,8 @@ import {
   setUserNotionCredentials,
 } from "@/lib/notion-credentials";
 
-async function requireAuthenticatedUserId(): Promise<
-  { userId: string; errorResponse?: never } | { userId?: never; errorResponse: NextResponse }
-> {
-  let session = null;
-  try {
-    session = await auth();
-  } catch {
-    return {
-      errorResponse: NextResponse.json(
-        { error: "Authentication service unavailable" },
-        { status: 500 }
-      ),
-    };
-  }
-
-  if (!isAuthorizedSession(session) || !session?.user?.id) {
-    return {
-      errorResponse: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
-    };
-  }
-
-  return { userId: session.user.id };
-}
-
 export async function GET(): Promise<NextResponse> {
-  const authResult = await requireAuthenticatedUserId();
+  const authResult = await requireApiUserId();
   if (authResult.errorResponse) {
     return authResult.errorResponse;
   }
@@ -55,7 +30,7 @@ export async function GET(): Promise<NextResponse> {
 }
 
 export async function POST(req: Request): Promise<NextResponse> {
-  const authResult = await requireAuthenticatedUserId();
+  const authResult = await requireApiUserId();
   if (authResult.errorResponse) {
     return authResult.errorResponse;
   }
@@ -112,7 +87,7 @@ export async function POST(req: Request): Promise<NextResponse> {
 }
 
 export async function DELETE(): Promise<NextResponse> {
-  const authResult = await requireAuthenticatedUserId();
+  const authResult = await requireApiUserId();
   if (authResult.errorResponse) {
     return authResult.errorResponse;
   }

@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { isAuthorizedSession } from "@/lib/auth-guard";
+import { getOptionalApiSession, requireApiSession } from "@/lib/api-auth";
 import { diagramService } from "@/lib/diagram-service";
 import { getNotionPageDetail, updateNotionPageContent } from "@/lib/notion";
 import { getUserNotionCredentials } from "@/lib/notion-credentials";
@@ -13,13 +12,7 @@ export async function GET(
   const { pageId } = await params;
 
   try {
-    let session = null;
-    try {
-      session = await auth();
-    } catch {
-      session = null;
-    }
-
+    const session = await getOptionalApiSession();
     const userCredentials = await getUserNotionCredentials(session?.user?.id);
     const pageDetail = await getNotionPageDetail(pageId, userCredentials ?? undefined);
     const linkedDiagram = await diagramService.getByNotionPageId(pageId);
@@ -41,16 +34,11 @@ export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ pageId: string }> }
 ): Promise<NextResponse> {
-  let session = null;
-  try {
-    session = await auth();
-  } catch {
-    return NextResponse.json({ error: "Authentication service unavailable" }, { status: 500 });
+  const authResult = await requireApiSession();
+  if (authResult.errorResponse) {
+    return authResult.errorResponse;
   }
-
-  if (!isAuthorizedSession(session)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const { session } = authResult;
 
   const { pageId } = await params;
 

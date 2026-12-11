@@ -1,7 +1,7 @@
-import { redirect } from "next/navigation";
 import { NotionConnectView } from "@/components/NotionConnectView";
-import { auth, getSafeCallbackUrl, isAuthorizedSession, toSessionUser } from "@/lib/auth";
+import { getSafeCallbackUrl } from "@/lib/auth-guard";
 import { getUserNotionCredentials, maskNotionApiKey } from "@/lib/notion-credentials";
+import { requirePageSession } from "@/lib/route-session";
 
 export const dynamic = "force-dynamic";
 
@@ -14,23 +14,13 @@ interface NotionSetupPageProps {
 export default async function NotionSetupPage({ searchParams }: NotionSetupPageProps) {
   const params = await searchParams;
   const callbackUrl = getSafeCallbackUrl(params.callbackUrl);
+  const { session, user } = await requirePageSession("/setup/notion");
 
-  let session = null;
-  try {
-    session = await auth();
-  } catch {
-    redirect("/login?error=Configuration&callbackUrl=%2Fsetup%2Fnotion");
-  }
-
-  if (!isAuthorizedSession(session)) {
-    redirect("/login?callbackUrl=%2Fsetup%2Fnotion");
-  }
-
-  const credentials = await getUserNotionCredentials(session?.user?.id);
+  const credentials = await getUserNotionCredentials(session.user?.id);
 
   return (
     <NotionConnectView
-      user={toSessionUser(session)}
+      user={user}
       callbackUrl={callbackUrl}
       initialConfigured={Boolean(credentials)}
       initialDatabaseId={credentials?.databaseId ?? ""}

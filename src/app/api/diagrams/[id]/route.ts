@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { isAuthorizedSession } from "@/lib/auth-guard";
+import { requireApiSession } from "@/lib/api-auth";
 import { diagramService } from "@/lib/diagram-service";
 import { saveNotionExcalidrawData } from "@/lib/notion";
 import { getUserNotionCredentials } from "@/lib/notion-credentials";
@@ -22,16 +21,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 }
 
 async function handleDiagramSave(req: Request, params: Promise<{ id: string }>) {
-  let session = null;
-  try {
-    session = await auth();
-  } catch {
-    return NextResponse.json({ error: "Authentication service unavailable" }, { status: 500 });
+  const authResult = await requireApiSession();
+  if (authResult.errorResponse) {
+    return authResult.errorResponse;
   }
-
-  if (!isAuthorizedSession(session)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const { session } = authResult;
 
   const { id } = await params;
   try {

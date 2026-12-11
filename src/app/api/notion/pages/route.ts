@@ -1,22 +1,16 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { isAuthorizedSession } from "@/lib/auth-guard";
+import { requireApiSession } from "@/lib/api-auth";
 import { diagramService } from "@/lib/diagram-service";
 import { createNotionPage } from "@/lib/notion";
 import { getUserNotionCredentials } from "@/lib/notion-credentials";
 
 export async function POST(req: Request): Promise<NextResponse> {
-  let session = null;
-  try {
-    session = await auth();
-  } catch {
-    return NextResponse.json({ error: "Authentication service unavailable" }, { status: 500 });
+  const authResult = await requireApiSession();
+  if (authResult.errorResponse) {
+    return authResult.errorResponse;
   }
-
-  if (!isAuthorizedSession(session)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const { session } = authResult;
 
   try {
     const body = (await req.json()) as unknown;

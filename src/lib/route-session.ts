@@ -12,6 +12,11 @@ export interface OptionalRouteSession {
   userCredentials: NotionCredentials | null;
 }
 
+export interface RequiredPageSession {
+  session: MinimalSession;
+  user: SessionUser | null;
+}
+
 export interface RequiredNotionRouteSession {
   user: SessionUser | null;
   userCredentials: NotionCredentials;
@@ -37,9 +42,7 @@ export async function getOptionalRouteSession(): Promise<OptionalRouteSession> {
   };
 }
 
-export async function requireNotionRouteSession(
-  callbackPath: string
-): Promise<RequiredNotionRouteSession> {
+export async function requirePageSession(callbackPath: string): Promise<RequiredPageSession> {
   const encodedCallback = encodeURIComponent(callbackPath);
 
   let session: MinimalSession | null = null;
@@ -49,17 +52,29 @@ export async function requireNotionRouteSession(
     redirect(`/login?error=Configuration&callbackUrl=${encodedCallback}`);
   }
 
-  if (!isAuthorizedSession(session)) {
+  if (!isAuthorizedSession(session) || !session) {
     redirect(`/login?callbackUrl=${encodedCallback}`);
   }
 
-  const userCredentials = await getUserNotionCredentials(session?.user?.id);
+  return {
+    session,
+    user: toSessionUser(session),
+  };
+}
+
+export async function requireNotionRouteSession(
+  callbackPath: string
+): Promise<RequiredNotionRouteSession> {
+  const encodedCallback = encodeURIComponent(callbackPath);
+  const { session, user } = await requirePageSession(callbackPath);
+
+  const userCredentials = await getUserNotionCredentials(session.user?.id);
   if (!userCredentials) {
     redirect(`/setup/notion?callbackUrl=${encodedCallback}`);
   }
 
   return {
-    user: toSessionUser(session),
+    user,
     userCredentials,
   };
 }

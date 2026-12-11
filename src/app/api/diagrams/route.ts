@@ -1,17 +1,11 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { isAuthorizedSession } from "@/lib/auth-guard";
+import { requireApiSession } from "@/lib/api-auth";
 import { diagramService } from "@/lib/diagram-service";
 
 export async function POST(req: Request) {
-  let session = null;
-  try {
-    session = await auth();
-  } catch {
-    return NextResponse.json({ error: "Authentication service unavailable" }, { status: 500 });
-  }
-  if (!isAuthorizedSession(session)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const authResult = await requireApiSession();
+  if (authResult.errorResponse) {
+    return authResult.errorResponse;
   }
 
   try {
