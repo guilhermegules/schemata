@@ -1,11 +1,17 @@
 import { NextResponse } from "next/server";
-import { auth, isAdminUser } from "@/lib/auth";
+import { auth } from "@/lib/auth";
+import { isAuthorizedSession } from "@/lib/auth-guard";
 import { diagramService } from "@/lib/diagram-service";
 
 export async function POST(req: Request) {
-  const session = await auth();
-  if (process.env.ADMIN_EMAIL && (!session || !isAdminUser(session.user?.email))) {
-    return NextResponse.json({ error: "Unauthorized: Admin access required" }, { status: 401 });
+  let session = null;
+  try {
+    session = await auth();
+  } catch {
+    return NextResponse.json({ error: "Authentication service unavailable" }, { status: 500 });
+  }
+  if (!isAuthorizedSession(session)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   try {

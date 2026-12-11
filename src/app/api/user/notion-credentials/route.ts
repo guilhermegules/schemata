@@ -91,10 +91,15 @@ export async function POST(req: Request): Promise<NextResponse> {
     );
   }
 
-  await setUserNotionCredentials(authResult.userId, {
-    apiKey,
-    databaseId: databaseId || undefined,
-  });
+  try {
+    await setUserNotionCredentials(authResult.userId, {
+      apiKey,
+      databaseId: databaseId || undefined,
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Failed to save Notion credentials";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
 
   return NextResponse.json(
     {
