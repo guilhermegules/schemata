@@ -8,11 +8,14 @@ import type React from "react";
 import { useEffect, useState } from "react";
 import { EmojiPicker } from "@/components/EmojiPicker";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { UserMenu } from "@/components/UserMenu";
+import type { SessionUser } from "@/types/auth";
 import type { DashboardPageItem, DashboardSettings } from "@/types/dashboard";
 
 interface DashboardViewProps {
   initialPages: DashboardPageItem[];
   initialSettings: DashboardSettings;
+  user?: SessionUser | null;
 }
 
 function formatLastEditedTime(isoTimestamp: string): string {
@@ -30,6 +33,7 @@ function formatLastEditedTime(isoTimestamp: string): string {
 export function DashboardView({
   initialPages,
   initialSettings,
+  user,
 }: DashboardViewProps): React.JSX.Element {
   const router = useRouter();
   const [pages, setPages] = useState<DashboardPageItem[]>(initialPages);
@@ -217,6 +221,7 @@ export function DashboardView({
             </button>
 
             <ThemeToggle />
+            <UserMenu user={user} />
           </div>
         </header>
 

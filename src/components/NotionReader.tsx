@@ -11,6 +11,7 @@ export function NotionReader({
   pageDetail,
   diagramId,
   onCollapse,
+  user,
 }: NotionReaderProps): React.JSX.Element {
   const {
     title,
@@ -42,6 +43,7 @@ export function NotionReader({
         void handleSyncToNotion();
       }}
       onCollapse={onCollapse}
+      user={user}
     />
   );
 }

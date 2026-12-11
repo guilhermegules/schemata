@@ -4,15 +4,17 @@ import { useEffect, useState } from "react";
 import { ExcalidrawWrapper } from "@/components/ExcalidrawWrapper";
 import { NotionReader } from "@/components/NotionReader";
 import { useTheme } from "@/lib/UseTheme";
+import type { SessionUser } from "@/types/auth";
 import type { DiagramDocument } from "@/types/diagram";
 import type { NotionPageDetail } from "@/types/notion";
 
 interface WorkspaceLayoutProps {
   pageDetail: NotionPageDetail;
   diagram: DiagramDocument;
+  user?: SessionUser | null;
 }
 
-export function WorkspaceLayout({ pageDetail, diagram }: WorkspaceLayoutProps) {
+export function WorkspaceLayout({ pageDetail, diagram, user }: WorkspaceLayoutProps) {
   const [splitRatio, setSplitRatio] = useState<number>(40);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
   const [isDragging, setIsDragging] = useState<boolean>(false);
@@ -75,6 +77,7 @@ export function WorkspaceLayout({ pageDetail, diagram }: WorkspaceLayoutProps) {
               pageDetail={pageDetail}
               diagramId={diagram.id}
               onCollapse={() => setIsSidebarCollapsed(true)}
+              user={user}
             />
           </div>
 

@@ -6,6 +6,7 @@ import Link from "next/link";
 import type React from "react";
 import { NotionMarkdownEditor } from "@/components/NotionMarkdownEditor";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { UserMenu } from "@/components/UserMenu";
 import type { NotionReaderViewProps } from "@/types/notion-reader";
 
 export function NotionReaderView({
@@ -22,6 +23,7 @@ export function NotionReaderView({
   onManualSave,
   onSyncToNotion,
   onCollapse,
+  user,
 }: NotionReaderViewProps): React.JSX.Element {
   return (
     <div className="flex h-full flex-col bg-zinc-50 dark:bg-zinc-900 border-r border-zinc-200 dark:border-zinc-800">
@@ -86,6 +88,7 @@ export function NotionReaderView({
           )}
 
           <ThemeToggle />
+          <UserMenu user={user} />
 
           {canSync && (
             <button
