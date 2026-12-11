@@ -1,19 +1,31 @@
 import { notFound } from "next/navigation";
 import { ExcalidrawWrapper } from "@/components/ExcalidrawWrapper";
+import { auth } from "@/lib/auth";
+import { isAuthorizedSession } from "@/lib/auth-guard";
 import { diagramService } from "@/lib/diagram-service";
 import { getNotionPageDetail, isValidNotionId } from "@/lib/notion";
+import { getUserNotionCredentials } from "@/lib/notion-credentials";
 
 export const dynamic = "force-dynamic";
 
 export default async function EmbedPage({ params }: { params: Promise<{ diagramId: string }> }) {
   const { diagramId } = await params;
+
+  let session = null;
+  try {
+    session = await auth();
+  } catch {
+    session = null;
+  }
+
+  const userCredentials = await getUserNotionCredentials(session?.user?.id);
   let diagram = await diagramService.getById(diagramId);
 
   if (!diagram && isValidNotionId(diagramId)) {
     diagram = await diagramService.getByNotionPageId(diagramId);
     if (!diagram) {
       try {
-        const pageDetail = await getNotionPageDetail(diagramId);
+        const pageDetail = await getNotionPageDetail(diagramId, userCredentials ?? undefined);
         diagram = await diagramService.create({
           title: `${pageDetail.page.title} Architecture`,
           notionPageId: diagramId,
@@ -32,7 +44,10 @@ export default async function EmbedPage({ params }: { params: Promise<{ diagramI
 
   if (isValidNotionId(diagram.notionPageId)) {
     try {
-      const pageDetail = await getNotionPageDetail(diagram.notionPageId);
+      const pageDetail = await getNotionPageDetail(
+        diagram.notionPageId,
+        userCredentials ?? undefined
+      );
       if (pageDetail.excalidrawData !== undefined) {
         diagram =
           (await diagramService.update(diagram.id, {
@@ -52,7 +67,7 @@ export default async function EmbedPage({ params }: { params: Promise<{ diagramI
         notionPageId={diagram.notionPageId}
         initialElements={diagram.elements}
         initialAppState={diagram.appState}
-        isReadOnly={false}
+        isReadOnly={!isAuthorizedSession(session)}
       />
     </div>
   );
