@@ -8,6 +8,7 @@ import type {
   NotionUpdatePageResult,
   PersistedExcalidrawScene,
 } from "@/types/notion";
+import type { NotionCredentials } from "@/types/notion-credentials";
 
 export { blocksToMarkdown } from "@/lib/notion-markdown";
 
@@ -138,8 +139,8 @@ export function isValidNotionId(id: string): boolean {
   return /^[0-9a-f]{32}$/i.test(clean);
 }
 
-function getNotionClient(): Client | null {
-  const apiKey = process.env.NOTION_API_KEY;
+function getNotionClient(credentials?: NotionCredentials): Client | null {
+  const apiKey = credentials !== undefined ? credentials.apiKey : process.env.NOTION_API_KEY;
   if (!apiKey || apiKey.startsWith("ntn_mock_")) {
     return null;
   }
@@ -147,6 +148,43 @@ function getNotionClient(): Client | null {
     auth: apiKey,
     notionVersion: "2026-03-11",
   });
+}
+
+export async function validateNotionCredentials(
+  credentials: NotionCredentials
+): Promise<{ valid: boolean; error?: string }> {
+  const apiKey = credentials.apiKey?.trim() ?? "";
+  if (!apiKey) {
+    return { valid: false, error: "Notion API token is required." };
+  }
+
+  const databaseId = credentials.databaseId?.trim() ?? "";
+  if (databaseId && !isValidNotionId(databaseId)) {
+    return {
+      valid: false,
+      error: "Notion Database ID must be a valid 32-character Notion UUID.",
+    };
+  }
+
+  if (apiKey.startsWith("ntn_mock_")) {
+    return { valid: true };
+  }
+
+  try {
+    const client = new Client({
+      auth: apiKey,
+      notionVersion: "2026-03-11",
+    });
+    await client.users.me({});
+    if (databaseId) {
+      await resolveDataSourceId(client, databaseId);
+    }
+    return { valid: true };
+  } catch (err) {
+    const message =
+      err instanceof Error && err.message ? err.message : "Failed to verify Notion credentials.";
+    return { valid: false, error: message };
+  }
 }
 
 function normalizeNotionId(id: string): string {
@@ -278,9 +316,12 @@ async function resolveDataSourceId(client: Client, databaseId: string): Promise<
   return primaryDataSourceId;
 }
 
-export async function listNotionDatabasePages(): Promise<NotionPageSummary[]> {
-  const client = getNotionClient();
-  const databaseId = process.env.NOTION_DATABASE_ID;
+export async function listNotionDatabasePages(
+  credentials?: NotionCredentials
+): Promise<NotionPageSummary[]> {
+  const client = getNotionClient(credentials);
+  const databaseId =
+    credentials !== undefined ? credentials.databaseId : process.env.NOTION_DATABASE_ID;
 
   if (!client) {
     return Array.from(mockPageStore.values()).map((entry) => entry.page);
@@ -304,15 +345,19 @@ export async function listNotionDatabasePages(): Promise<NotionPageSummary[]> {
   return (searchResponse.results || []).map(mapRawPageToSummary);
 }
 
-export async function createNotionPage(input: {
-  title: string;
-  icon?: string;
-}): Promise<NotionPageSummary> {
+export async function createNotionPage(
+  input: {
+    title: string;
+    icon?: string;
+  },
+  credentials?: NotionCredentials
+): Promise<NotionPageSummary> {
   const trimmedTitle = input.title.trim() || DEFAULT_PAGE_TITLE;
   const icon = input.icon?.trim() || DEFAULT_PAGE_ICON;
-  const client = getNotionClient();
-  const databaseId = process.env.NOTION_DATABASE_ID;
-  const parentPageId = process.env.NOTION_PARENT_PAGE_ID;
+  const client = getNotionClient(credentials);
+  const databaseId =
+    credentials !== undefined ? credentials.databaseId : process.env.NOTION_DATABASE_ID;
+  const parentPageId = credentials !== undefined ? undefined : process.env.NOTION_PARENT_PAGE_ID;
 
   if (!client || (!databaseId && !parentPageId)) {
     const id = `mock-page-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -388,9 +433,10 @@ function parseExcalidrawProperty(
 
 export async function saveNotionExcalidrawData(
   pageId: string,
-  scene: PersistedExcalidrawScene
+  scene: PersistedExcalidrawScene,
+  credentials?: NotionCredentials
 ): Promise<boolean> {
-  const client = getNotionClient();
+  const client = getNotionClient(credentials);
   if (!client || !isValidNotionId(pageId)) {
     return false;
   }
@@ -427,8 +473,11 @@ export async function saveNotionExcalidrawData(
   return true;
 }
 
-export async function getNotionPageDetail(pageId: string): Promise<NotionPageDetail> {
-  const client = getNotionClient();
+export async function getNotionPageDetail(
+  pageId: string,
+  credentials?: NotionCredentials
+): Promise<NotionPageDetail> {
+  const client = getNotionClient(credentials);
 
   if (!client || !isValidNotionId(pageId)) {
     const existing = mockPageStore.get(pageId);
@@ -520,9 +569,10 @@ export async function getNotionPageDetail(pageId: string): Promise<NotionPageDet
 
 export async function upsertNotionEmbedBlock(
   pageId: string,
-  embedUrl: string
+  embedUrl: string,
+  credentials?: NotionCredentials
 ): Promise<{ action: "updated" | "appended"; blockId: string }> {
-  const client = getNotionClient();
+  const client = getNotionClient(credentials);
   if (!client || !isValidNotionId(pageId)) {
     return { action: "appended", blockId: "mock-embed-block-id" };
   }
@@ -567,9 +617,10 @@ export async function upsertNotionEmbedBlock(
 
 export async function updateNotionPageContent(
   pageId: string,
-  updates: NotionUpdatePagePayload
+  updates: NotionUpdatePagePayload,
+  credentials?: NotionCredentials
 ): Promise<NotionUpdatePageResult> {
-  const client = getNotionClient();
+  const client = getNotionClient(credentials);
   if (!client || !isValidNotionId(pageId)) {
     const existing = mockPageStore.get(pageId) ?? {
       page: {
