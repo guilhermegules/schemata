@@ -1,24 +1,15 @@
 import { notFound } from "next/navigation";
 import { ExcalidrawWrapper } from "@/components/ExcalidrawWrapper";
-import { auth } from "@/lib/auth";
-import { isAuthorizedSession } from "@/lib/auth-guard";
 import { diagramService } from "@/lib/diagram-service";
 import { getNotionPageDetail, isValidNotionId } from "@/lib/notion";
-import { getUserNotionCredentials } from "@/lib/notion-credentials";
+import { getOptionalRouteSession } from "@/lib/route-session";
 
 export const dynamic = "force-dynamic";
 
 export default async function EmbedPage({ params }: { params: Promise<{ diagramId: string }> }) {
   const { diagramId } = await params;
+  const { isAuthenticated, userCredentials } = await getOptionalRouteSession();
 
-  let session = null;
-  try {
-    session = await auth();
-  } catch {
-    session = null;
-  }
-
-  const userCredentials = await getUserNotionCredentials(session?.user?.id);
   let diagram = await diagramService.getById(diagramId);
 
   if (!diagram && isValidNotionId(diagramId)) {
@@ -67,7 +58,7 @@ export default async function EmbedPage({ params }: { params: Promise<{ diagramI
         notionPageId={diagram.notionPageId}
         initialElements={diagram.elements}
         initialAppState={diagram.appState}
-        isReadOnly={!isAuthorizedSession(session)}
+        isReadOnly={!isAuthenticated}
       />
     </div>
   );
