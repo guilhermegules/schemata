@@ -12,9 +12,11 @@ interface NotionSetupPageProps {
 }
 
 export default async function NotionSetupPage({ searchParams }: NotionSetupPageProps) {
-  const params = await searchParams;
+  const [params, { session, user }] = await Promise.all([
+    searchParams,
+    requirePageSession("/setup/notion"),
+  ]);
   const callbackUrl = getSafeCallbackUrl(params.callbackUrl);
-  const { session, user } = await requirePageSession("/setup/notion");
 
   const credentials = await getUserNotionCredentials(session.user?.id);
 

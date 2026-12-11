@@ -10,10 +10,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ pageId:
   }
   const { session } = authResult;
 
-  const { pageId } = await params;
-
   try {
-    const body = await req.json();
+    const [{ pageId }, body] = await Promise.all([params, req.json()]);
     const { diagramId } = body;
 
     if (!diagramId) {

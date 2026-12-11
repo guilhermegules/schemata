@@ -9,13 +9,14 @@ export async function GET(
   _req: Request,
   { params }: { params: Promise<{ pageId: string }> }
 ): Promise<NextResponse> {
-  const { pageId } = await params;
+  const [{ pageId }, session] = await Promise.all([params, getOptionalApiSession()]);
 
   try {
-    const session = await getOptionalApiSession();
     const userCredentials = await getUserNotionCredentials(session?.user?.id);
-    const pageDetail = await getNotionPageDetail(pageId, userCredentials ?? undefined);
-    const linkedDiagram = await diagramService.getByNotionPageId(pageId);
+    const [pageDetail, linkedDiagram] = await Promise.all([
+      getNotionPageDetail(pageId, userCredentials ?? undefined),
+      diagramService.getByNotionPageId(pageId),
+    ]);
 
     return NextResponse.json(
       {
@@ -40,10 +41,8 @@ export async function PATCH(
   }
   const { session } = authResult;
 
-  const { pageId } = await params;
-
   try {
-    const body = (await req.json()) as unknown;
+    const [{ pageId }, body] = await Promise.all([params, req.json() as Promise<unknown>]);
     if (typeof body !== "object" || body === null || Array.isArray(body)) {
       return NextResponse.json(
         { error: "Invalid request payload: must be an object" },

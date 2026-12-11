@@ -175,10 +175,11 @@ export async function validateNotionCredentials(
       auth: apiKey,
       notionVersion: "2026-03-11",
     });
-    await client.users.me({});
+    const validationChecks: Array<Promise<unknown>> = [client.users.me({})];
     if (databaseId) {
-      await resolveDataSourceId(client, databaseId);
+      validationChecks.push(resolveDataSourceId(client, databaseId));
     }
+    await Promise.all(validationChecks);
     return { valid: true };
   } catch (err) {
     const message =
@@ -731,31 +732,42 @@ export async function updateNotionPageContent(
 
   let updatedBlockCount = 0;
   if (Array.isArray(updates.blocks)) {
-    for (const b of updates.blocks) {
-      if (!ALLOWED_TEXT_BLOCK_TYPES.includes(b.type)) {
-        continue;
+    const allowedBlocks = updates.blocks.filter((b) => ALLOWED_TEXT_BLOCK_TYPES.includes(b.type));
+    const existingBlocks = allowedBlocks.filter((b) => !b.id.startsWith("new-"));
+    const newBlocks = allowedBlocks.filter((b) => b.id.startsWith("new-"));
+
+    const existingResults = await Promise.allSettled(
+      existingBlocks.map((b) => {
+        const richText = [{ type: "text", text: { content: b.content } }];
+        return client.blocks.update({
+          block_id: b.id,
+          [b.type]: { rich_text: richText },
+        } as unknown as never);
+      })
+    );
+
+    for (let i = 0; i < existingResults.length; i++) {
+      const result = existingResults[i];
+      if (result.status === "fulfilled") {
+        updatedBlockCount++;
+      } else {
+        console.warn(`Failed to update block ${existingBlocks[i].id}:`, result.reason);
       }
+    }
 
+    for (const b of newBlocks) {
       const richText = [{ type: "text", text: { content: b.content } }];
-
       try {
-        if (b.id.startsWith("new-")) {
-          await client.blocks.children.append({
-            block_id: cleanPageId,
-            children: [
-              {
-                object: "block",
-                type: b.type,
-                [b.type]: { rich_text: richText },
-              } as unknown as never,
-            ],
-          });
-        } else {
-          await client.blocks.update({
-            block_id: b.id,
-            [b.type]: { rich_text: richText },
-          } as unknown as never);
-        }
+        await client.blocks.children.append({
+          block_id: cleanPageId,
+          children: [
+            {
+              object: "block",
+              type: b.type,
+              [b.type]: { rich_text: richText },
+            } as unknown as never,
+          ],
+        });
         updatedBlockCount++;
       } catch (err) {
         console.warn(`Failed to update block ${b.id}:`, err);

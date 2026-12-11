@@ -16,22 +16,19 @@ export default async function DashboardPage(): Promise<React.JSX.Element> {
     getDashboardSettings(),
   ]);
 
-  const pagesWithDiagrams: DashboardPageItem[] = await Promise.all(
-    pages.map(async (page) => {
-      const diagram = await diagramService.getByNotionPageId(page.id);
-      return {
-        ...page,
-        diagramId: diagram?.id,
-        diagramTitle: diagram?.title,
-      };
-    })
+  const diagramResults = await Promise.allSettled(
+    pages.map((page) => diagramService.getByNotionPageId(page.id))
   );
 
-  return (
-    <DashboardView
-      initialPages={pagesWithDiagrams}
-      initialSettings={settings}
-      user={user}
-    />
-  );
+  const pagesWithDiagrams: DashboardPageItem[] = pages.map((page, index) => {
+    const result = diagramResults[index];
+    const diagram = result.status === "fulfilled" ? result.value : null;
+    return {
+      ...page,
+      diagramId: diagram?.id,
+      diagramTitle: diagram?.title,
+    };
+  });
+
+  return <DashboardView initialPages={pagesWithDiagrams} initialSettings={settings} user={user} />;
 }

@@ -11,8 +11,11 @@ export default async function WorkspacePage({ params }: { params: Promise<{ page
   const { user, userCredentials } = await requireNotionRouteSession(`/workspace/${pageId}`);
 
   try {
-    const pageDetail = await getNotionPageDetail(pageId, userCredentials);
-    let diagram = await diagramService.getByNotionPageId(pageId);
+    const [pageDetail, existingDiagram] = await Promise.all([
+      getNotionPageDetail(pageId, userCredentials),
+      diagramService.getByNotionPageId(pageId),
+    ]);
+    let diagram = existingDiagram;
 
     if (!diagram) {
       diagram = await diagramService.create({

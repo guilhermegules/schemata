@@ -27,9 +27,8 @@ async function handleDiagramSave(req: Request, params: Promise<{ id: string }>) 
   }
   const { session } = authResult;
 
-  const { id } = await params;
   try {
-    const body = (await req.json()) as DiagramSavePayload;
+    const [{ id }, body] = await Promise.all([params, req.json() as Promise<DiagramSavePayload>]);
     let updated = await diagramService.update(id, body);
 
     if (!updated && body.notionPageId) {

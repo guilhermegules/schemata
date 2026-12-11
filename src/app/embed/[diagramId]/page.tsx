@@ -7,8 +7,10 @@ import { getOptionalRouteSession } from "@/lib/route-session";
 export const dynamic = "force-dynamic";
 
 export default async function EmbedPage({ params }: { params: Promise<{ diagramId: string }> }) {
-  const { diagramId } = await params;
-  const { isAuthenticated, userCredentials } = await getOptionalRouteSession();
+  const [{ diagramId }, { isAuthenticated, userCredentials }] = await Promise.all([
+    params,
+    getOptionalRouteSession(),
+  ]);
 
   let diagram = await diagramService.getById(diagramId);
 

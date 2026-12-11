@@ -13,7 +13,10 @@ export async function POST(req: Request): Promise<NextResponse> {
   const { session } = authResult;
 
   try {
-    const body = (await req.json()) as unknown;
+    const [body, userCredentials] = await Promise.all([
+      req.json() as Promise<unknown>,
+      getUserNotionCredentials(session?.user?.id),
+    ]);
     if (typeof body !== "object" || body === null) {
       return NextResponse.json({ error: "Invalid payload: must be an object" }, { status: 400 });
     }
@@ -26,7 +29,6 @@ export async function POST(req: Request): Promise<NextResponse> {
       );
     }
 
-    const userCredentials = await getUserNotionCredentials(session?.user?.id);
     const page = await createNotionPage(
       {
         title: payload.title.trim(),
