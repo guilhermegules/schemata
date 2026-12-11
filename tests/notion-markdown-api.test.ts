@@ -14,6 +14,12 @@ const {
   mockBlocksChildrenList: vi.fn(),
 }));
 
+vi.mock("@/lib/auth", () => ({
+  auth: vi.fn().mockResolvedValue({
+    user: { id: "gh-1", name: "User", email: "user@example.com", image: null },
+  }),
+}));
+
 vi.mock("@notionhq/client", () => ({
   Client: vi.fn().mockImplementation(() => ({
     pages: {

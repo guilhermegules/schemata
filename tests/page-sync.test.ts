@@ -1,4 +1,15 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/auth", () => ({
+  auth: vi.fn().mockResolvedValue({
+    user: { id: "gh-1", name: "User", email: "user@example.com", image: null },
+  }),
+}));
+
+vi.mock("@/lib/notion-credentials", () => ({
+  getUserNotionCredentials: vi.fn().mockResolvedValue({ apiKey: "ntn_mock_test" }),
+}));
+
 import { PATCH } from "@/app/api/notion/[pageId]/route";
 import DashboardPage from "@/app/page";
 import { diagramService } from "@/lib/diagram-service";

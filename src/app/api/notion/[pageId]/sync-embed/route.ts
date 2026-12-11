@@ -1,11 +1,19 @@
 import { NextResponse } from "next/server";
-import { auth, isAdminUser } from "@/lib/auth";
+import { auth } from "@/lib/auth";
+import { isAuthorizedSession } from "@/lib/auth-guard";
 import { isValidNotionId, upsertNotionEmbedBlock } from "@/lib/notion";
+import { getUserNotionCredentials } from "@/lib/notion-credentials";
 
 export async function POST(req: Request, { params }: { params: Promise<{ pageId: string }> }) {
-  const session = await auth();
-  if (process.env.ADMIN_EMAIL && (!session || !isAdminUser(session.user?.email))) {
-    return NextResponse.json({ error: "Unauthorized: Admin access required" }, { status: 401 });
+  let session = null;
+  try {
+    session = await auth();
+  } catch {
+    return NextResponse.json({ error: "Authentication service unavailable" }, { status: 500 });
+  }
+
+  if (!isAuthorizedSession(session)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const { pageId } = await params;
@@ -22,7 +30,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ pageId:
     const embedKey = isValidNotionId(pageId) ? pageId : diagramId;
     const embedUrl = `${baseUrl}/embed/${embedKey}`;
 
-    const result = await upsertNotionEmbedBlock(pageId, embedUrl);
+    const userCredentials = await getUserNotionCredentials(session?.user?.id);
+    const result = await upsertNotionEmbedBlock(pageId, embedUrl, userCredentials ?? undefined);
 
     return NextResponse.json(
       {
