@@ -1,17 +1,32 @@
 import { NextResponse } from "next/server";
+import { getOptionalApiSession, requireApiSession } from "@/lib/api-auth";
 import { diagramService } from "@/lib/diagram-service";
 import { getNotionPageDetail, updateNotionPageContent } from "@/lib/notion";
+import { getUserNotionCredentials } from "@/lib/notion-credentials";
 import type { NotionUpdateBlockItem, NotionUpdatePagePayload } from "@/types/notion";
+import { isRecord } from "@/utils/type-guards";
+
+function isNotionUpdateBlockItem(value: unknown): value is NotionUpdateBlockItem {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.type === "string" &&
+    typeof value.content === "string"
+  );
+}
 
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ pageId: string }> }
 ): Promise<NextResponse> {
-  const { pageId } = await params;
+  const [{ pageId }, session] = await Promise.all([params, getOptionalApiSession()]);
 
   try {
-    const pageDetail = await getNotionPageDetail(pageId);
-    const linkedDiagram = await diagramService.getByNotionPageId(pageId);
+    const userCredentials = await getUserNotionCredentials(session?.user?.id);
+    const [pageDetail, linkedDiagram] = await Promise.all([
+      getNotionPageDetail(pageId, userCredentials ?? undefined),
+      diagramService.getByNotionPageId(pageId),
+    ]);
 
     return NextResponse.json(
       {
@@ -30,44 +45,50 @@ export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ pageId: string }> }
 ): Promise<NextResponse> {
-  const { pageId } = await params;
+  const authResult = await requireApiSession();
+  if (authResult.errorResponse) {
+    return authResult.errorResponse;
+  }
+  const { session } = authResult;
 
   try {
-    const body = (await req.json()) as unknown;
-    if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    const [{ pageId }, body]: [{ pageId: string }, unknown] = await Promise.all([
+      params,
+      req.json(),
+    ]);
+    if (!isRecord(body)) {
       return NextResponse.json(
         { error: "Invalid request payload: must be an object" },
         { status: 400 }
       );
     }
 
-    const payload = body as {
-      title?: unknown;
-      markdown?: unknown;
-      blocks?: unknown;
-    };
-
-    if (payload.title !== undefined && typeof payload.title !== "string") {
+    if (body.title !== undefined && typeof body.title !== "string") {
       return NextResponse.json({ error: "Invalid title: must be a string" }, { status: 400 });
     }
 
-    if (payload.markdown !== undefined && typeof payload.markdown !== "string") {
+    if (body.markdown !== undefined && typeof body.markdown !== "string") {
       return NextResponse.json({ error: "Invalid markdown: must be a string" }, { status: 400 });
     }
 
-    if (payload.blocks !== undefined && !Array.isArray(payload.blocks)) {
+    if (body.blocks !== undefined && !Array.isArray(body.blocks)) {
       return NextResponse.json({ error: "Invalid blocks: must be an array" }, { status: 400 });
     }
 
     const validatedPayload: NotionUpdatePagePayload = {
-      ...(typeof payload.title === "string" ? { title: payload.title } : {}),
-      ...(typeof payload.markdown === "string" ? { markdown: payload.markdown } : {}),
-      ...(Array.isArray(payload.blocks)
-        ? { blocks: payload.blocks as NotionUpdateBlockItem[] }
+      ...(typeof body.title === "string" ? { title: body.title } : {}),
+      ...(typeof body.markdown === "string" ? { markdown: body.markdown } : {}),
+      ...(Array.isArray(body.blocks)
+        ? { blocks: body.blocks.filter(isNotionUpdateBlockItem) }
         : {}),
     };
 
-    const result = await updateNotionPageContent(pageId, validatedPayload);
+    const userCredentials = await getUserNotionCredentials(session?.user?.id);
+    const result = await updateNotionPageContent(
+      pageId,
+      validatedPayload,
+      userCredentials ?? undefined
+    );
 
     if (result.updatedTitle !== undefined) {
       const linkedDiagram = await diagramService.getByNotionPageId(pageId);

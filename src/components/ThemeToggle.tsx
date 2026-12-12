@@ -1,21 +1,11 @@
 "use client";
 
-import { useTheme } from "@/lib/UseTheme";
+import type React from "react";
+import { ThemeToggleView } from "@/components/ThemeToggleView";
+import { useThemeToggle } from "@/hooks/useThemeToggle";
 
-export function ThemeToggle() {
-  const { themePreference, cycleTheme } = useTheme();
+export function ThemeToggle(): React.JSX.Element {
+  const { themeLabel, handleCycleTheme } = useThemeToggle();
 
-  const themeLabel =
-    themePreference === "system" ? "🖥️ System" : themePreference === "dark" ? "🌙 Dark" : "☀️ Light";
-
-  return (
-    <button
-      type="button"
-      onClick={cycleTheme}
-      title={`Current theme: ${themeLabel} (click to cycle)`}
-      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 shadow-sm transition"
-    >
-      {themeLabel}
-    </button>
-  );
+  return <ThemeToggleView themeLabel={themeLabel} onCycleTheme={handleCycleTheme} />;
 }

@@ -1,6 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/auth", () => ({
+  auth: vi.fn().mockResolvedValue({
+    user: { id: "gh-1", name: "User", email: "user@example.com", image: null },
+  }),
+}));
+
 import { PATCH } from "@/app/api/notion/[pageId]/route";
 
 describe("Workspace Architecture Invariants", () => {
@@ -77,5 +84,73 @@ describe("Workspace Architecture Invariants", () => {
       expect(content).not.toMatch(/\/\/\s*\d+\.\s+/);
       expect(content).not.toMatch(/\/\/\s*Step\s*\d+/i);
     }
+  });
+
+  it("test_invariant_no_type_casting_in_src", () => {
+    // Arrange
+    const srcRoot = path.resolve(process.cwd(), "src");
+    const allowedBrandFiles = new Set([path.join(srcRoot, "types", "diagram.ts")]);
+    const collectTsFiles = (dir: string): string[] => {
+      const results: string[] = [];
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          results.push(...collectTsFiles(fullPath));
+        } else if (entry.isFile() && (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx"))) {
+          results.push(fullPath);
+        }
+      }
+      return results;
+    };
+
+    // Act
+    const violations: string[] = [];
+    for (const file of collectTsFiles(srcRoot)) {
+      if (allowedBrandFiles.has(file)) continue;
+      const lines = fs.readFileSync(file, "utf-8").split("\n");
+      lines.forEach((line, index) => {
+        const trimmed = line.trim();
+        if (trimmed.startsWith("import ") || trimmed.startsWith("export ")) return;
+        if (/\bas\s+(?!const\b)[A-Za-z_{[(]/.test(line)) {
+          violations.push(`${path.relative(process.cwd(), file)}:${index + 1}: ${trimmed}`);
+        }
+      });
+    }
+
+    // Assert
+    expect(violations).toEqual([]);
+  });
+
+  it("test_invariant_no_plain_fetch_outside_http_client", () => {
+    // Arrange
+    const srcRoot = path.resolve(process.cwd(), "src");
+    const allowedFetchFile = path.join(srcRoot, "services", "http-client.ts");
+    const collectTsFiles = (dir: string): string[] => {
+      const results: string[] = [];
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          results.push(...collectTsFiles(fullPath));
+        } else if (entry.isFile() && (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx"))) {
+          results.push(fullPath);
+        }
+      }
+      return results;
+    };
+
+    // Act
+    const violations: string[] = [];
+    for (const file of collectTsFiles(srcRoot)) {
+      if (file === allowedFetchFile) continue;
+      const lines = fs.readFileSync(file, "utf-8").split("\n");
+      lines.forEach((line, index) => {
+        if (/\bfetch\s*\(/.test(line)) {
+          violations.push(`${path.relative(process.cwd(), file)}:${index + 1}: ${line.trim()}`);
+        }
+      });
+    }
+
+    // Assert
+    expect(violations).toEqual([]);
   });
 });

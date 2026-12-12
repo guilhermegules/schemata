@@ -2,6 +2,7 @@
 
 import type React from "react";
 import { NotionReaderView } from "@/components/NotionReaderView";
+import { DEFAULT_NOTION_PAGE_ICON } from "@/constants/notion-reader";
 import { useNotionReader } from "@/hooks/useNotionReader";
 import type { NotionReaderProps } from "@/types/notion-reader";
 
@@ -11,6 +12,7 @@ export function NotionReader({
   pageDetail,
   diagramId,
   onCollapse,
+  user,
 }: NotionReaderProps): React.JSX.Element {
   const {
     title,
@@ -27,7 +29,7 @@ export function NotionReader({
 
   return (
     <NotionReaderView
-      pageIcon={pageDetail.page.icon || "📄"}
+      pageIcon={pageDetail.page.icon || DEFAULT_NOTION_PAGE_ICON}
       title={title}
       markdown={markdown}
       saveStatus={saveStatus}
@@ -42,6 +44,7 @@ export function NotionReader({
         void handleSyncToNotion();
       }}
       onCollapse={onCollapse}
+      user={user}
     />
   );
 }

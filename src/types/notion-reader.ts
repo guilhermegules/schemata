@@ -1,3 +1,4 @@
+import type { SessionUser } from "@/types/auth";
 import type { NotionPageDetail } from "@/types/notion";
 import type { SaveStatus, SyncEmbedAction, SyncStatus } from "@/types/notion-reader-status";
 
@@ -5,6 +6,7 @@ export interface NotionReaderProps {
   pageDetail: NotionPageDetail;
   diagramId?: string;
   onCollapse?: () => void;
+  user?: SessionUser | null;
 }
 
 export interface SaveNotionPageInput {
@@ -58,4 +60,5 @@ export interface NotionReaderViewProps {
   onManualSave: () => void;
   onSyncToNotion: () => void;
   onCollapse?: () => void;
+  user?: SessionUser | null;
 }

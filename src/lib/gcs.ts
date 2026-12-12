@@ -78,8 +78,7 @@ export async function getBinaryAsset(
     try {
       const bucket = storage.bucket(bucketName);
       const file = bucket.file(gcsPath);
-      const [buffer] = await file.download();
-      const [metadata] = await file.getMetadata();
+      const [[buffer], [metadata]] = await Promise.all([file.download(), file.getMetadata()]);
 
       return {
         buffer,
