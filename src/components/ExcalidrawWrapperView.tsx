@@ -1,19 +1,16 @@
 "use client";
 
 import "@excalidraw/excalidraw/index.css";
-import "@/lib/react-compat";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { AppState, BinaryFiles } from "@excalidraw/excalidraw/types";
 import dynamic from "next/dynamic";
 import type React from "react";
 import { ExcalidrawLoadingView } from "@/components/ExcalidrawLoadingView";
 import type { ExcalidrawSaveStatus } from "@/hooks/useExcalidrawWrapper";
-import { ensureReact19Compat } from "@/lib/react-compat";
 import type { AppStatePersisted } from "@/types/diagram";
 
 const Excalidraw = dynamic(
   async () => {
-    ensureReact19Compat();
     const mod = await import("@excalidraw/excalidraw");
     return mod.Excalidraw;
   },

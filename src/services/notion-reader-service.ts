@@ -1,3 +1,4 @@
+import { requestJson } from "@/services/http-client";
 import type {
   SaveNotionPageInput,
   SaveNotionPageResponse,
@@ -5,44 +6,30 @@ import type {
 } from "@/types/notion-reader";
 import { parseSaveNotionPageResponse, parseSyncEmbedResponse } from "@/utils/notion-reader-parsers";
 
-const defaultFetch: typeof fetch = (...args) => globalThis.fetch(...args);
-
 export class NotionReaderService {
-  private readonly fetchFn: typeof fetch;
+  private readonly fetchFn?: typeof fetch;
 
-  constructor(fetchFn: typeof fetch = defaultFetch) {
+  constructor(fetchFn?: typeof fetch) {
     this.fetchFn = fetchFn;
   }
 
   async savePage(pageId: string, payload: SaveNotionPageInput): Promise<SaveNotionPageResponse> {
-    const fetchFn = this.fetchFn;
-    const res = await fetchFn(`/api/notion/${pageId}`, {
+    const raw = await requestJson(`/api/notion/${pageId}`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: payload,
+      errorMessage: "Failed to save Notion page",
+      fetchFn: this.fetchFn,
     });
-
-    if (!res.ok) {
-      throw new Error("Failed to save Notion page");
-    }
-
-    const raw: unknown = await res.json();
     return parseSaveNotionPageResponse(raw);
   }
 
   async syncEmbed(pageId: string, diagramId: string): Promise<SyncEmbedResponse> {
-    const fetchFn = this.fetchFn;
-    const res = await fetchFn(`/api/notion/${pageId}/sync-embed`, {
+    const raw = await requestJson(`/api/notion/${pageId}/sync-embed`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ diagramId }),
+      body: { diagramId },
+      errorMessage: "Failed to sync embed block",
+      fetchFn: this.fetchFn,
     });
-
-    if (!res.ok) {
-      throw new Error("Failed to sync embed block");
-    }
-
-    const raw: unknown = await res.json();
     return parseSyncEmbedResponse(raw);
   }
 }

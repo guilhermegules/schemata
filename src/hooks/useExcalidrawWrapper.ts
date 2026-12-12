@@ -8,6 +8,7 @@ import {
   EXCALIDRAW_SAVED_STATUS_RESET_MS,
 } from "@/constants/excalidraw";
 import { sanitizeAppState } from "@/lib/sanitizer";
+import { saveDiagramRequest } from "@/services/diagram-api-service";
 import type { AppStatePersisted } from "@/types/diagram";
 
 export type ExcalidrawSaveStatus = "idle" | "saving" | "saved" | "error";
@@ -68,15 +69,7 @@ export function useExcalidrawWrapper({
       };
 
       try {
-        const res = await fetch(`/api/diagrams/${diagramId}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-
-        if (!res.ok) {
-          throw new Error("Failed to save diagram");
-        }
+        await saveDiagramRequest(diagramId, payload);
 
         hasPendingChangesRef.current = false;
         lastSavedSnapshotRef.current = JSON.stringify({

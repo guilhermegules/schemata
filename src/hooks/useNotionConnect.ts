@@ -3,27 +3,11 @@
 import { useRouter } from "next/navigation";
 import type React from "react";
 import { useState } from "react";
-import { NOTION_CREDENTIALS_ENDPOINT } from "@/constants/notion-connect";
-import { isRecord } from "@/utils/type-guards";
-
-interface CredentialsApiResponse {
-  configured?: boolean;
-  databaseId?: string;
-  maskedApiKey?: string;
-  error?: string;
-}
-
-function parseCredentialsApiResponse(raw: unknown): CredentialsApiResponse {
-  if (!isRecord(raw)) {
-    return {};
-  }
-  return {
-    configured: typeof raw.configured === "boolean" ? raw.configured : undefined,
-    databaseId: typeof raw.databaseId === "string" ? raw.databaseId : undefined,
-    maskedApiKey: typeof raw.maskedApiKey === "string" ? raw.maskedApiKey : undefined,
-    error: typeof raw.error === "string" ? raw.error : undefined,
-  };
-}
+import { HttpRequestError } from "@/services/http-client";
+import {
+  deleteNotionCredentialsRequest,
+  saveNotionCredentialsRequest,
+} from "@/services/notion-credentials-api-service";
 
 export interface UseNotionConnectParams {
   callbackUrl: string;
@@ -76,22 +60,10 @@ export function useNotionConnect({
 
     setIsSubmitting(true);
     try {
-      const response = await fetch(NOTION_CREDENTIALS_ENDPOINT, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          apiKey: trimmedApiKey,
-          databaseId: databaseId.trim() || undefined,
-        }),
+      const data = await saveNotionCredentialsRequest({
+        apiKey: trimmedApiKey,
+        databaseId: databaseId.trim() || undefined,
       });
-
-      const raw: unknown = await response.json().catch(() => ({}));
-      const data = parseCredentialsApiResponse(raw);
-
-      if (!response.ok) {
-        setErrorMessage(data.error || "Failed to verify Notion credentials.");
-        return;
-      }
 
       setIsConfigured(true);
       setMaskedApiKey(data.maskedApiKey ?? "");
@@ -100,8 +72,12 @@ export function useNotionConnect({
       setStatusMessage("Notion connection verified and saved securely.");
       router.push(callbackUrl);
       router.refresh();
-    } catch {
-      setErrorMessage("Network error while verifying Notion credentials. Please try again.");
+    } catch (err: unknown) {
+      setErrorMessage(
+        err instanceof HttpRequestError
+          ? err.message
+          : "Network error while verifying Notion credentials. Please try again."
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -113,16 +89,7 @@ export function useNotionConnect({
     setIsDisconnecting(true);
 
     try {
-      const response = await fetch(NOTION_CREDENTIALS_ENDPOINT, {
-        method: "DELETE",
-      });
-
-      const raw: unknown = await response.json().catch(() => ({}));
-      const data = parseCredentialsApiResponse(raw);
-      if (!response.ok) {
-        setErrorMessage(data.error || "Failed to disconnect Notion.");
-        return;
-      }
+      await deleteNotionCredentialsRequest();
 
       setIsConfigured(false);
       setMaskedApiKey("");
@@ -130,8 +97,12 @@ export function useNotionConnect({
       setApiKey("");
       setStatusMessage("Notion credentials cleared.");
       router.refresh();
-    } catch {
-      setErrorMessage("Network error while disconnecting Notion. Please try again.");
+    } catch (err: unknown) {
+      setErrorMessage(
+        err instanceof HttpRequestError
+          ? err.message
+          : "Network error while disconnecting Notion. Please try again."
+      );
     } finally {
       setIsDisconnecting(false);
     }

@@ -16,7 +16,6 @@
   },
   "dependencies": {
     "@excalidraw/excalidraw": "^0.18.1",
-    "@google-cloud/firestore": "^7.11.0",
     "@google-cloud/storage": "^7.14.0",
     "@notionhq/client": "^5.31.1",
     "@tiptap/extension-placeholder": "^3.35.1",

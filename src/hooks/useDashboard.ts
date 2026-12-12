@@ -4,45 +4,11 @@ import { useRouter } from "next/navigation";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { DEFAULT_PAGE_ICON } from "@/constants/dashboard";
+import {
+  createNotionPageRequest,
+  updateDashboardSettingsRequest,
+} from "@/services/dashboard-api-service";
 import type { DashboardPageItem, DashboardSettings } from "@/types/dashboard";
-import { isRecord } from "@/utils/type-guards";
-
-function parseApiError(raw: unknown, fallback: string): string {
-  if (isRecord(raw) && typeof raw.error === "string" && raw.error.length > 0) {
-    return raw.error;
-  }
-  return fallback;
-}
-
-function parseCreatePageResponse(raw: unknown): {
-  page: DashboardPageItem;
-  diagramId?: string;
-} | null {
-  if (!isRecord(raw) || !isRecord(raw.page)) {
-    return null;
-  }
-  const page = raw.page;
-  if (
-    typeof page.id !== "string" ||
-    typeof page.title !== "string" ||
-    typeof page.lastEditedTime !== "string" ||
-    typeof page.url !== "string"
-  ) {
-    return null;
-  }
-  return {
-    page: {
-      id: page.id,
-      title: page.title,
-      icon: typeof page.icon === "string" ? page.icon : undefined,
-      lastEditedTime: page.lastEditedTime,
-      url: page.url,
-      diagramId: typeof page.diagramId === "string" ? page.diagramId : undefined,
-      diagramTitle: typeof page.diagramTitle === "string" ? page.diagramTitle : undefined,
-    },
-    diagramId: typeof raw.diagramId === "string" ? raw.diagramId : undefined,
-  };
-}
 
 export interface UseDashboardParams {
   initialPages: DashboardPageItem[];
@@ -136,35 +102,16 @@ export function useDashboard({
     setCreateError(null);
 
     try {
-      const res = await fetch("/api/notion/pages", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: newTitle.trim(),
-          icon: newIcon,
-        }),
+      const data = await createNotionPageRequest({
+        title: newTitle.trim(),
+        icon: newIcon,
       });
-
-      if (!res.ok) {
-        const errorBody: unknown = await res.json().catch(() => null);
-        throw new Error(parseApiError(errorBody, "Failed to create page"));
-      }
-
-      const rawData: unknown = await res.json();
-      const data = parseCreatePageResponse(rawData);
-      if (!data) {
-        throw new Error("Invalid response when creating page");
-      }
       setPages((prev) => [data.page, ...prev]);
 
       if (visiblePageIds !== null) {
         const updatedVisibility = [data.page.id, ...visiblePageIds];
         setVisiblePageIds(updatedVisibility);
-        await fetch("/api/dashboard/settings", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ visiblePageIds: updatedVisibility }),
-        });
+        await updateDashboardSettingsRequest(updatedVisibility);
       }
 
       setIsCreateModalOpen(false);
@@ -205,16 +152,7 @@ export function useDashboard({
     setSettingsError(null);
 
     try {
-      const res = await fetch("/api/dashboard/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ visiblePageIds: modalVisibleIds }),
-      });
-
-      if (!res.ok) {
-        const errorBody: unknown = await res.json().catch(() => null);
-        throw new Error(parseApiError(errorBody, "Failed to save settings"));
-      }
+      await updateDashboardSettingsRequest(modalVisibleIds);
 
       setVisiblePageIds(modalVisibleIds);
       setIsSettingsModalOpen(false);
