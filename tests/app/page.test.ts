@@ -18,7 +18,7 @@ vi.mock("@/lib/notion-credentials", () => ({
 }));
 
 import DashboardPage from "@/app/page";
-import { DashboardView } from "@/components/DashboardView";
+import { Dashboard } from "@/components/Dashboard";
 
 describe("Dashboard Page", () => {
   beforeEach(() => {
@@ -42,7 +42,7 @@ describe("Dashboard Page", () => {
 
     // Assert
     expect(page).toBeDefined();
-    expect(page.type).toBe(DashboardView);
+    expect(page.type).toBe(Dashboard);
     expect(Array.isArray(page.props.initialPages)).toBe(true);
     expect(page.props.initialSettings).toHaveProperty("visiblePageIds");
     expect(page.props.user).toEqual({

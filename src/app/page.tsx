@@ -1,5 +1,5 @@
 import type React from "react";
-import { DashboardView } from "@/components/DashboardView";
+import { Dashboard } from "@/components/Dashboard";
 import { getDashboardSettings } from "@/lib/dashboard-settings";
 import { diagramService } from "@/lib/diagram-service";
 import { listNotionDatabasePages } from "@/lib/notion";
@@ -30,5 +30,5 @@ export default async function DashboardPage(): Promise<React.JSX.Element> {
     };
   });
 
-  return <DashboardView initialPages={pagesWithDiagrams} initialSettings={settings} user={user} />;
+  return <Dashboard initialPages={pagesWithDiagrams} initialSettings={settings} user={user} />;
 }

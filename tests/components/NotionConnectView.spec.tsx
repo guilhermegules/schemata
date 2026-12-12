@@ -12,7 +12,7 @@ vi.mock("@/app/actions/auth", () => ({
   signOutUser: vi.fn(),
 }));
 
-import { NotionConnectView } from "@/components/NotionConnectView";
+import { NotionConnect } from "@/components/NotionConnect";
 
 const SAMPLE_USER = {
   id: "user-1",
@@ -25,7 +25,7 @@ describe("NotionConnectView component", () => {
   it("renders unconfigured state with Verify & Connect Notion button and no Disconnect button", () => {
     // Arrange & Act
     const html = renderToStaticMarkup(
-      <NotionConnectView
+      <NotionConnect
         user={SAMPLE_USER}
         callbackUrl="/"
         initialConfigured={false}
@@ -43,7 +43,7 @@ describe("NotionConnectView component", () => {
   it("renders connected state with masked key, Update Notion Connection, and Disconnect button", () => {
     // Arrange & Act
     const html = renderToStaticMarkup(
-      <NotionConnectView
+      <NotionConnect
         user={SAMPLE_USER}
         callbackUrl="/workspace/page-1"
         initialConfigured={true}

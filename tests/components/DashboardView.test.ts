@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
-import { DashboardView } from "@/components/DashboardView";
+import { Dashboard } from "@/components/Dashboard";
 import type { DashboardPageItem, DashboardSettings } from "@/types/dashboard";
 
 describe("DashboardView Component", () => {
@@ -45,7 +45,7 @@ describe("DashboardView Component", () => {
     };
 
     // Act
-    const html = ReactDOMServer.renderToString(React.createElement(DashboardView, props));
+    const html = ReactDOMServer.renderToString(React.createElement(Dashboard, props));
 
     // Assert
     expect(html).toContain("Schemata");
@@ -67,7 +67,7 @@ describe("DashboardView Component", () => {
 
     // Act
     const html = ReactDOMServer.renderToString(
-      React.createElement(DashboardView, {
+      React.createElement(Dashboard, {
         initialPages: mockPages,
         initialSettings: filteredSettings,
       })

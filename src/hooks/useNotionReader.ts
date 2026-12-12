@@ -1,6 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  NOTION_READER_AUTOSAVE_DEBOUNCE_MS,
+  NOTION_READER_SAVE_STATUS_RESET_MS,
+  NOTION_READER_SYNC_STATUS_RESET_MS,
+} from "@/constants/notion-reader";
 import { blocksToMarkdown } from "@/lib/notion-markdown";
 import { notionReaderService } from "@/services/notion-reader-service";
 import type { NotionPageDetail } from "@/types/notion";
@@ -11,10 +16,6 @@ import type {
   UseNotionReaderResult,
 } from "@/types/notion-reader";
 import type { SaveStatus, SyncStatus } from "@/types/notion-reader-status";
-
-const AUTOSAVE_DEBOUNCE_MS = 1500;
-const SAVE_STATUS_RESET_MS = 3000;
-const SYNC_STATUS_RESET_MS = 4000;
 
 function resolveInitialMarkdown(pageDetail: NotionPageDetail): string {
   return pageDetail.markdown !== undefined
@@ -104,7 +105,10 @@ export function useNotionReader({
         if (saveStatusTimerRef.current) {
           clearTimeout(saveStatusTimerRef.current);
         }
-        saveStatusTimerRef.current = setTimeout(() => setSaveStatus("idle"), SAVE_STATUS_RESET_MS);
+        saveStatusTimerRef.current = setTimeout(
+          () => setSaveStatus("idle"),
+          NOTION_READER_SAVE_STATUS_RESET_MS
+        );
       } catch {
         setSaveStatus("error");
       }
@@ -136,7 +140,7 @@ export function useNotionReader({
     autosaveTimerRef.current = setTimeout(() => {
       autosaveTimerRef.current = null;
       void persistChanges(nextTitle, nextMarkdown);
-    }, AUTOSAVE_DEBOUNCE_MS);
+    }, NOTION_READER_AUTOSAVE_DEBOUNCE_MS);
   };
 
   const handleTitleChange = (nextTitle: string) => {
@@ -174,7 +178,10 @@ export function useNotionReader({
       if (syncStatusTimerRef.current) {
         clearTimeout(syncStatusTimerRef.current);
       }
-      syncStatusTimerRef.current = setTimeout(() => setSyncStatus("idle"), SYNC_STATUS_RESET_MS);
+      syncStatusTimerRef.current = setTimeout(
+        () => setSyncStatus("idle"),
+        NOTION_READER_SYNC_STATUS_RESET_MS
+      );
     } catch {
       setSyncStatus("error");
       setSyncMessage("Error syncing embed to Notion.");

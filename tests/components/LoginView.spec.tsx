@@ -5,7 +5,7 @@ vi.mock("next-auth/react", () => ({
   signIn: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { LoginView, resolveAuthError, shouldAutoRedirectToGitHub } from "@/components/LoginView";
+import { Login, resolveAuthError, shouldAutoRedirectToGitHub } from "@/components/Login";
 
 describe("LoginView helpers", () => {
   describe("shouldAutoRedirectToGitHub", () => {
@@ -66,7 +66,7 @@ describe("LoginView helpers", () => {
 
 describe("LoginView component", () => {
   it("renders AccessDenied alert and active Continue with GitHub button", () => {
-    const html = renderToStaticMarkup(<LoginView callbackUrl="/" error="AccessDenied" />);
+    const html = renderToStaticMarkup(<Login callbackUrl="/" error="AccessDenied" />);
 
     expect(html).toContain('role="alert"');
     expect(html).toContain("Access denied");
@@ -75,7 +75,7 @@ describe("LoginView component", () => {
   });
 
   it("renders Configuration alert when auth is misconfigured", () => {
-    const html = renderToStaticMarkup(<LoginView callbackUrl="/" error="Configuration" />);
+    const html = renderToStaticMarkup(<Login callbackUrl="/" error="Configuration" />);
 
     expect(html).toContain('role="alert"');
     expect(html).toContain("Authentication misconfigured");
@@ -83,7 +83,7 @@ describe("LoginView component", () => {
   });
 
   it("renders signed-out status banner when loggedOut is true and no error is present", () => {
-    const html = renderToStaticMarkup(<LoginView callbackUrl="/" loggedOut={true} />);
+    const html = renderToStaticMarkup(<Login callbackUrl="/" loggedOut={true} />);
 
     expect(html).toContain('role="status"');
     expect(html).toContain("You have been signed out.");
@@ -92,7 +92,7 @@ describe("LoginView component", () => {
   });
 
   it("renders default auto-redirecting disabled state when no error or loggedOut", () => {
-    const html = renderToStaticMarkup(<LoginView callbackUrl="/workspace/123" />);
+    const html = renderToStaticMarkup(<Login callbackUrl="/workspace/123" />);
 
     expect(html).toContain("Redirecting to GitHub...");
     expect(html).toContain("disabled");

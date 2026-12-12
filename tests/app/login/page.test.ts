@@ -20,7 +20,7 @@ vi.mock("@/lib/auth", async () => {
 });
 
 import LoginPage from "@/app/login/page";
-import { LoginView } from "@/components/LoginView";
+import { Login } from "@/components/Login";
 
 describe("LoginPage", () => {
   const savedEnv: Record<string, string | undefined> = {};
@@ -61,7 +61,7 @@ describe("LoginPage", () => {
       searchParams: Promise.resolve({ callbackUrl: "/workspace/abc" }),
     });
 
-    expect(element.type).toBe(LoginView);
+    expect(element.type).toBe(Login);
     expect(element.props).toMatchObject({
       callbackUrl: "/workspace/abc",
       error: "Configuration",
@@ -76,7 +76,7 @@ describe("LoginPage", () => {
       searchParams: Promise.resolve({ callbackUrl: "/workspace/abc" }),
     });
 
-    expect(element.type).toBe(LoginView);
+    expect(element.type).toBe(Login);
     expect(element.props).toMatchObject({
       callbackUrl: "/workspace/abc",
       error: "Configuration",
@@ -104,7 +104,7 @@ describe("LoginPage", () => {
       searchParams: Promise.resolve({ callbackUrl: "//evil.com" }),
     });
 
-    expect(element.type).toBe(LoginView);
+    expect(element.type).toBe(Login);
     expect(element.props).toMatchObject({
       callbackUrl: "/",
       loggedOut: false,
@@ -118,7 +118,7 @@ describe("LoginPage", () => {
       searchParams: Promise.resolve({ loggedOut: "1" }),
     });
 
-    expect(element.type).toBe(LoginView);
+    expect(element.type).toBe(Login);
     expect(element.props).toMatchObject({
       callbackUrl: "/",
       loggedOut: true,

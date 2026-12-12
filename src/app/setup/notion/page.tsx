@@ -1,4 +1,4 @@
-import { NotionConnectView } from "@/components/NotionConnectView";
+import { NotionConnect } from "@/components/NotionConnect";
 import { getSafeCallbackUrl } from "@/lib/auth-guard";
 import { getUserNotionCredentials, maskNotionApiKey } from "@/lib/notion-credentials";
 import { requirePageSession } from "@/lib/route-session";
@@ -21,7 +21,7 @@ export default async function NotionSetupPage({ searchParams }: NotionSetupPageP
   const credentials = await getUserNotionCredentials(session.user?.id);
 
   return (
-    <NotionConnectView
+    <NotionConnect
       user={user}
       callbackUrl={callbackUrl}
       initialConfigured={Boolean(credentials)}

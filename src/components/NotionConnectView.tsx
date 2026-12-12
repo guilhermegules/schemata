@@ -2,132 +2,45 @@
 
 import { AlertCircle, ArrowLeft, CheckCircle2, KeyRound, Loader2, Unplug } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import type React from "react";
-import { useState } from "react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { UserMenu } from "@/components/UserMenu";
+import { NOTION_INTEGRATIONS_URL } from "@/constants/notion-connect";
 import type { SessionUser } from "@/types/auth";
-import { isRecord } from "@/utils/type-guards";
 
 export interface NotionConnectViewProps {
   user: SessionUser | null;
   callbackUrl: string;
-  initialConfigured: boolean;
-  initialDatabaseId: string;
-  initialMaskedApiKey?: string;
-}
-
-interface CredentialsApiResponse {
-  configured?: boolean;
-  databaseId?: string;
-  maskedApiKey?: string;
-  error?: string;
-}
-
-function parseCredentialsApiResponse(raw: unknown): CredentialsApiResponse {
-  if (!isRecord(raw)) {
-    return {};
-  }
-  return {
-    configured: typeof raw.configured === "boolean" ? raw.configured : undefined,
-    databaseId: typeof raw.databaseId === "string" ? raw.databaseId : undefined,
-    maskedApiKey: typeof raw.maskedApiKey === "string" ? raw.maskedApiKey : undefined,
-    error: typeof raw.error === "string" ? raw.error : undefined,
-  };
+  apiKey: string;
+  databaseId: string;
+  isConfigured: boolean;
+  maskedApiKey: string;
+  isSubmitting: boolean;
+  isDisconnecting: boolean;
+  errorMessage: string | null;
+  statusMessage: string | null;
+  onApiKeyChange: (value: string) => void;
+  onDatabaseIdChange: (value: string) => void;
+  onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
+  onDisconnect: () => void;
 }
 
 export function NotionConnectView({
   user,
   callbackUrl,
-  initialConfigured,
-  initialDatabaseId,
-  initialMaskedApiKey,
+  apiKey,
+  databaseId,
+  isConfigured,
+  maskedApiKey,
+  isSubmitting,
+  isDisconnecting,
+  errorMessage,
+  statusMessage,
+  onApiKeyChange,
+  onDatabaseIdChange,
+  onSubmit,
+  onDisconnect,
 }: NotionConnectViewProps): React.JSX.Element {
-  const router = useRouter();
-  const [apiKey, setApiKey] = useState("");
-  const [databaseId, setDatabaseId] = useState(initialDatabaseId);
-  const [isConfigured, setIsConfigured] = useState(initialConfigured);
-  const [maskedApiKey, setMaskedApiKey] = useState(initialMaskedApiKey ?? "");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isDisconnecting, setIsDisconnecting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
-    setErrorMessage(null);
-    setStatusMessage(null);
-
-    const trimmedApiKey = apiKey.trim();
-    if (!trimmedApiKey) {
-      setErrorMessage("Please enter your Notion Internal Integration Token.");
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      const response = await fetch("/api/user/notion-credentials", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          apiKey: trimmedApiKey,
-          databaseId: databaseId.trim() || undefined,
-        }),
-      });
-
-      const raw: unknown = await response.json().catch(() => ({}));
-      const data = parseCredentialsApiResponse(raw);
-
-      if (!response.ok) {
-        setErrorMessage(data.error || "Failed to verify Notion credentials.");
-        return;
-      }
-
-      setIsConfigured(true);
-      setMaskedApiKey(data.maskedApiKey ?? "");
-      setDatabaseId(data.databaseId ?? "");
-      setApiKey("");
-      setStatusMessage("Notion connection verified and saved securely.");
-      router.push(callbackUrl);
-      router.refresh();
-    } catch {
-      setErrorMessage("Network error while verifying Notion credentials. Please try again.");
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
-  async function handleDisconnect(): Promise<void> {
-    setErrorMessage(null);
-    setStatusMessage(null);
-    setIsDisconnecting(true);
-
-    try {
-      const response = await fetch("/api/user/notion-credentials", {
-        method: "DELETE",
-      });
-
-      const raw: unknown = await response.json().catch(() => ({}));
-      const data = parseCredentialsApiResponse(raw);
-      if (!response.ok) {
-        setErrorMessage(data.error || "Failed to disconnect Notion.");
-        return;
-      }
-
-      setIsConfigured(false);
-      setMaskedApiKey("");
-      setDatabaseId("");
-      setApiKey("");
-      setStatusMessage("Notion credentials cleared.");
-      router.refresh();
-    } catch {
-      setErrorMessage("Network error while disconnecting Notion. Please try again.");
-    } finally {
-      setIsDisconnecting(false);
-    }
-  }
-
   return (
     <div className="min-h-screen bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
       <header className="border-b border-zinc-200 bg-white/80 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/80">
@@ -185,7 +98,7 @@ export function NotionConnectView({
 
               <button
                 type="button"
-                onClick={handleDisconnect}
+                onClick={onDisconnect}
                 disabled={isDisconnecting || isSubmitting}
                 className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-3 py-1.5 text-xs font-medium text-emerald-800 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-emerald-800 dark:bg-zinc-900 dark:text-emerald-200 dark:hover:bg-emerald-950"
               >
@@ -218,7 +131,7 @@ export function NotionConnectView({
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={onSubmit} className="space-y-4">
             <div>
               <label
                 htmlFor="notion-api-key"
@@ -233,7 +146,7 @@ export function NotionConnectView({
                 autoComplete="off"
                 placeholder="ntn_..."
                 value={apiKey}
-                onChange={(event) => setApiKey(event.target.value)}
+                onChange={(event) => onApiKeyChange(event.target.value)}
                 required
                 className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder-zinc-500"
               />
@@ -254,7 +167,7 @@ export function NotionConnectView({
                 autoComplete="off"
                 placeholder="32-character Notion UUID"
                 value={databaseId}
-                onChange={(event) => setDatabaseId(event.target.value)}
+                onChange={(event) => onDatabaseIdChange(event.target.value)}
                 className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder-zinc-500"
               />
               <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
@@ -284,7 +197,7 @@ export function NotionConnectView({
                 <span>
                   Open Notion&apos;s{" "}
                   <a
-                    href="https://www.notion.so/profile/integrations"
+                    href={NOTION_INTEGRATIONS_URL}
                     target="_blank"
                     rel="noreferrer"
                     className="font-medium text-zinc-900 underline underline-offset-2 dark:text-zinc-100"

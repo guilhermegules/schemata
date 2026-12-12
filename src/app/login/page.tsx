@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { LoginView } from "@/components/LoginView";
+import { Login } from "@/components/Login";
 import { auth, getSafeCallbackUrl, isAuthConfigured, isAuthorizedSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -17,14 +17,14 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const callbackUrl = getSafeCallbackUrl(params.callbackUrl);
 
   if (!isAuthConfigured()) {
-    return <LoginView callbackUrl={callbackUrl} error="Configuration" />;
+    return <Login callbackUrl={callbackUrl} error="Configuration" />;
   }
 
   let session = null;
   try {
     session = await auth();
   } catch {
-    return <LoginView callbackUrl={callbackUrl} error="Configuration" />;
+    return <Login callbackUrl={callbackUrl} error="Configuration" />;
   }
 
   if (isAuthorizedSession(session)) {
@@ -32,10 +32,6 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   }
 
   return (
-    <LoginView
-      callbackUrl={callbackUrl}
-      error={params.error}
-      loggedOut={params.loggedOut === "1"}
-    />
+    <Login callbackUrl={callbackUrl} error={params.error} loggedOut={params.loggedOut === "1"} />
   );
 }
