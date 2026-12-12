@@ -2,18 +2,16 @@
 
 import type React from "react";
 import { NotionMarkdownEditorView } from "@/components/NotionMarkdownEditorView";
+import { DEFAULT_MARKDOWN_EDITOR_PLACEHOLDER } from "@/constants/notion-markdown-editor";
 import { useNotionMarkdownEditor } from "@/hooks/useNotionMarkdownEditor";
 import type { NotionMarkdownEditorProps } from "@/types/notion-markdown-editor";
 
 export type { NotionMarkdownEditorProps };
 
-const DEFAULT_PLACEHOLDER =
-  "Write architecture notes in Markdown (# Heading, - List, [] Task, ```code)...";
-
 export function NotionMarkdownEditor({
   initialMarkdown,
   onChange,
-  placeholder = DEFAULT_PLACEHOLDER,
+  placeholder = DEFAULT_MARKDOWN_EDITOR_PLACEHOLDER,
 }: NotionMarkdownEditorProps): React.JSX.Element {
   const { editor, isRawMode, rawMarkdown, handleToggleMode, handleRawChange } =
     useNotionMarkdownEditor({

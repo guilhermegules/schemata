@@ -65,4 +65,23 @@ describe("DiagramService", () => {
     expect(updated?.title).toBe("Refined Topology");
     expect(updated?.fileRefs["file-99"]).toEqual(fileRef);
   });
+
+  it("should look up diagrams by id and by notionPageId", async () => {
+    // Arrange
+    const pageId = "unique-notion-page-lookup";
+    const created = await diagramService.create({
+      title: "Service Map",
+      notionPageId: pageId,
+    });
+
+    // Act
+    const [byId, byPage] = await Promise.all([
+      diagramService.getById(created.id),
+      diagramService.getByNotionPageId(pageId),
+    ]);
+
+    // Assert
+    expect(byId).toEqual(created);
+    expect(byPage).toEqual(created);
+  });
 });

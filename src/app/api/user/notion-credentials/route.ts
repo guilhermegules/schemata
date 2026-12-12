@@ -1,0 +1,97 @@
+import { NextResponse } from "next/server";
+import { requireApiUserId } from "@/lib/api-auth";
+import { validateNotionCredentials } from "@/lib/notion";
+import {
+  clearUserNotionCredentials,
+  getUserNotionCredentials,
+  maskNotionApiKey,
+  setUserNotionCredentials,
+} from "@/lib/notion-credentials";
+import { isRecord } from "@/utils/type-guards";
+
+export async function GET(): Promise<NextResponse> {
+  const authResult = await requireApiUserId();
+  if (authResult.errorResponse) {
+    return authResult.errorResponse;
+  }
+
+  const credentials = await getUserNotionCredentials(authResult.userId);
+  if (!credentials) {
+    return NextResponse.json({ configured: false }, { status: 200 });
+  }
+
+  return NextResponse.json(
+    {
+      configured: true,
+      databaseId: credentials.databaseId ?? "",
+      maskedApiKey: maskNotionApiKey(credentials.apiKey),
+    },
+    { status: 200 }
+  );
+}
+
+export async function POST(req: Request): Promise<NextResponse> {
+  const authResult = await requireApiUserId();
+  if (authResult.errorResponse) {
+    return authResult.errorResponse;
+  }
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+  }
+
+  if (!isRecord(body)) {
+    return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
+  }
+
+  const apiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
+  const databaseId = typeof body.databaseId === "string" ? body.databaseId.trim() : "";
+
+  if (!apiKey) {
+    return NextResponse.json({ error: "Notion API token is required." }, { status: 400 });
+  }
+
+  const validation = await validateNotionCredentials({
+    apiKey,
+    databaseId: databaseId || undefined,
+  });
+
+  if (!validation.valid) {
+    return NextResponse.json(
+      { error: validation.error || "Invalid Notion credentials" },
+      { status: 400 }
+    );
+  }
+
+  try {
+    await setUserNotionCredentials(authResult.userId, {
+      apiKey,
+      databaseId: databaseId || undefined,
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Failed to save Notion credentials";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+
+  return NextResponse.json(
+    {
+      configured: true,
+      databaseId: databaseId ?? "",
+      maskedApiKey: maskNotionApiKey(apiKey),
+    },
+    { status: 200 }
+  );
+}
+
+export async function DELETE(): Promise<NextResponse> {
+  const authResult = await requireApiUserId();
+  if (authResult.errorResponse) {
+    return authResult.errorResponse;
+  }
+
+  await clearUserNotionCredentials();
+  return NextResponse.json({ configured: false }, { status: 200 });
+}

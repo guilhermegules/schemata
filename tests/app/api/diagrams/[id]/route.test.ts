@@ -6,7 +6,9 @@ const mockUpdatePage = vi.fn();
 const mockListBlocks = vi.fn();
 
 vi.mock("@/lib/auth", () => ({
-  auth: vi.fn().mockResolvedValue(null),
+  auth: vi.fn().mockResolvedValue({
+    user: { id: "gh-1", name: "User", email: "user@example.com", image: null },
+  }),
   isAdminUser: vi.fn().mockReturnValue(true),
 }));
 

@@ -1,19 +1,19 @@
 import { NextResponse } from "next/server";
-import { auth, isAdminUser } from "@/lib/auth";
+import { requireApiSession } from "@/lib/api-auth";
 import { uploadBinaryAsset } from "@/lib/gcs";
 
 export async function POST(req: Request) {
-  const session = await auth();
-  if (process.env.ADMIN_EMAIL && (!session || !isAdminUser(session.user?.email))) {
-    return NextResponse.json({ error: "Unauthorized: Admin access required" }, { status: 401 });
+  const authResult = await requireApiSession();
+  if (authResult.errorResponse) {
+    return authResult.errorResponse;
   }
 
   try {
     const formData = await req.formData();
-    const file = formData.get("file") as File | null;
-    const diagramId = formData.get("diagramId") as string | null;
+    const file = formData.get("file");
+    const diagramId = formData.get("diagramId");
 
-    if (!file || !diagramId) {
+    if (!(file instanceof File) || typeof diagramId !== "string" || diagramId.length === 0) {
       return NextResponse.json({ error: "Missing file or diagramId" }, { status: 400 });
     }
 

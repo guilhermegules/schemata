@@ -1,43 +1,21 @@
-import { Firestore } from "@google-cloud/firestore";
 import type { DashboardSettings } from "@/types/dashboard";
 
-const globalForSettings = globalThis as unknown as {
-  schemataDashboardSettings?: DashboardSettings;
-};
+declare global {
+  var schemataDashboardSettings: DashboardSettings | undefined;
+}
 
 function getMemorySettings(): DashboardSettings {
-  if (!globalForSettings.schemataDashboardSettings) {
-    globalForSettings.schemataDashboardSettings = { visiblePageIds: null };
+  if (!globalThis.schemataDashboardSettings) {
+    globalThis.schemataDashboardSettings = { visiblePageIds: null };
   }
-  return globalForSettings.schemataDashboardSettings;
+  return globalThis.schemataDashboardSettings;
 }
 
 function setMemorySettings(settings: DashboardSettings): void {
-  globalForSettings.schemataDashboardSettings = settings;
-}
-
-function getFirestoreClient(): Firestore | null {
-  if (process.env.GCP_PROJECT_ID || process.env.GOOGLE_APPLICATION_CREDENTIALS) {
-    try {
-      return new Firestore({
-        projectId: process.env.GCP_PROJECT_ID,
-      });
-    } catch {
-      return null;
-    }
-  }
-  return null;
+  globalThis.schemataDashboardSettings = settings;
 }
 
 export async function getDashboardSettings(): Promise<DashboardSettings> {
-  const firestore = getFirestoreClient();
-  if (firestore && process.env.NODE_ENV === "production") {
-    const snap = await firestore.collection("settings").doc("dashboard").get();
-    if (!snap.exists) {
-      return { visiblePageIds: null };
-    }
-    return snap.data() as DashboardSettings;
-  }
   return getMemorySettings();
 }
 
@@ -48,12 +26,6 @@ export async function updateDashboardSettings(
     visiblePageIds: settings.visiblePageIds ?? null,
     updatedAt: new Date().toISOString(),
   };
-
-  const firestore = getFirestoreClient();
-  if (firestore && process.env.NODE_ENV === "production") {
-    await firestore.collection("settings").doc("dashboard").set(updated, { merge: true });
-    return updated;
-  }
 
   setMemorySettings(updated);
   return updated;

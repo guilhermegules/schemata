@@ -6,12 +6,22 @@ const {
   mockPagesRetrieveMarkdown,
   mockPagesUpdateMarkdown,
   mockBlocksChildrenList,
+  mockBlocksChildrenAppend,
+  mockBlocksUpdate,
 } = vi.hoisted(() => ({
   mockPagesRetrieve: vi.fn(),
   mockPagesUpdate: vi.fn(),
   mockPagesRetrieveMarkdown: vi.fn(),
   mockPagesUpdateMarkdown: vi.fn(),
   mockBlocksChildrenList: vi.fn(),
+  mockBlocksChildrenAppend: vi.fn(),
+  mockBlocksUpdate: vi.fn(),
+}));
+
+vi.mock("@/lib/auth", () => ({
+  auth: vi.fn().mockResolvedValue({
+    user: { id: "gh-1", name: "User", email: "user@example.com", image: null },
+  }),
 }));
 
 vi.mock("@notionhq/client", () => ({
@@ -23,8 +33,10 @@ vi.mock("@notionhq/client", () => ({
       updateMarkdown: mockPagesUpdateMarkdown,
     },
     blocks: {
+      update: mockBlocksUpdate,
       children: {
         list: mockBlocksChildrenList,
+        append: mockBlocksChildrenAppend,
       },
     },
   })),
@@ -178,5 +190,28 @@ describe("Notion Markdown API v2 Service & PATCH Route", () => {
 
     expect(res.status).toBe(500);
     expect(json).toEqual({ error: "Notion rate limited" });
+  });
+
+  it("test_should_continue_updating_other_blocks_when_one_block_update_fails", async () => {
+    mockBlocksUpdate
+      .mockResolvedValueOnce({ id: "blk-1" })
+      .mockRejectedValueOnce(new Error("Block conflict"))
+      .mockResolvedValueOnce({ id: "blk-3" });
+    mockBlocksChildrenAppend.mockResolvedValueOnce({ results: [{ id: "blk-new-1" }] });
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const result = await updateNotionPageContent(validPageId, {
+      blocks: [
+        { id: "blk-1", type: "paragraph", content: "First" },
+        { id: "blk-2", type: "paragraph", content: "Fails" },
+        { id: "blk-3", type: "heading_2", content: "Third" },
+        { id: "new-1", type: "paragraph", content: "Appended" },
+      ],
+    });
+
+    warnSpy.mockRestore();
+    expect(mockBlocksUpdate).toHaveBeenCalledTimes(3);
+    expect(mockBlocksChildrenAppend).toHaveBeenCalledTimes(1);
+    expect(result.updatedBlockCount).toBe(3);
   });
 });

@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { THEME_STORAGE_KEY } from "@/constants/theme";
 
 export type ThemePreference = "system" | "light" | "dark";
 export type ResolvedTheme = "light" | "dark";
-
-const STORAGE_KEY = "schemata_theme_preference";
 
 export function useTheme(): {
   themePreference: ThemePreference;
@@ -17,7 +16,7 @@ export function useTheme(): {
   const [systemIsDark, setSystemIsDark] = useState<boolean>(false);
 
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY) as ThemePreference | null;
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
     if (saved === "light" || saved === "dark" || saved === "system") {
       setThemePreferenceState(saved);
     }
@@ -47,7 +46,7 @@ export function useTheme(): {
 
   const setThemePreference = (pref: ThemePreference) => {
     setThemePreferenceState(pref);
-    localStorage.setItem(STORAGE_KEY, pref);
+    localStorage.setItem(THEME_STORAGE_KEY, pref);
   };
 
   const cycleTheme = () => {

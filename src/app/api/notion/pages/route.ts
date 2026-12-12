@@ -1,34 +1,39 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { isAdminUser } from "@/lib/auth-guard";
+import { requireApiSession } from "@/lib/api-auth";
 import { diagramService } from "@/lib/diagram-service";
 import { createNotionPage } from "@/lib/notion";
+import { getUserNotionCredentials } from "@/lib/notion-credentials";
+import { isRecord } from "@/utils/type-guards";
 
 export async function POST(req: Request): Promise<NextResponse> {
-  const session = await auth();
-  if (!isAdminUser(session?.user?.email)) {
-    return NextResponse.json({ error: "Unauthorized: Admin access required" }, { status: 401 });
+  const authResult = await requireApiSession();
+  if (authResult.errorResponse) {
+    return authResult.errorResponse;
   }
+  const { session } = authResult;
 
   try {
-    const body = (await req.json()) as unknown;
-    if (typeof body !== "object" || body === null) {
+    const [body, userCredentials]: [unknown, Awaited<ReturnType<typeof getUserNotionCredentials>>] =
+      await Promise.all([req.json(), getUserNotionCredentials(session?.user?.id)]);
+    if (!isRecord(body)) {
       return NextResponse.json({ error: "Invalid payload: must be an object" }, { status: 400 });
     }
 
-    const payload = body as { title?: unknown; icon?: unknown };
-    if (typeof payload.title !== "string" || payload.title.trim().length === 0) {
+    if (typeof body.title !== "string" || body.title.trim().length === 0) {
       return NextResponse.json(
         { error: "Title is required and must be a non-empty string" },
         { status: 400 }
       );
     }
 
-    const page = await createNotionPage({
-      title: payload.title.trim(),
-      icon: typeof payload.icon === "string" ? payload.icon : undefined,
-    });
+    const page = await createNotionPage(
+      {
+        title: body.title.trim(),
+        icon: typeof body.icon === "string" ? body.icon : undefined,
+      },
+      userCredentials ?? undefined
+    );
 
     const diagram = await diagramService.create({
       title: `${page.title} Architecture`,

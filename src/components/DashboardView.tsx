@@ -3,16 +3,45 @@
 import { Check, ExternalLink, Loader2, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import type React from "react";
-import { useEffect, useState } from "react";
 import { EmojiPicker } from "@/components/EmojiPicker";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import type { DashboardPageItem, DashboardSettings } from "@/types/dashboard";
+import { UserMenu } from "@/components/UserMenu";
+import {
+  DASHBOARD_DATE_FORMAT_OPTIONS,
+  DASHBOARD_DATE_LOCALE,
+  DEFAULT_PAGE_ICON,
+} from "@/constants/dashboard";
+import type { SessionUser } from "@/types/auth";
+import type { DashboardPageItem } from "@/types/dashboard";
 
-interface DashboardViewProps {
-  initialPages: DashboardPageItem[];
-  initialSettings: DashboardSettings;
+export interface DashboardViewProps {
+  user?: SessionUser | null;
+  pages: DashboardPageItem[];
+  displayedPages: DashboardPageItem[];
+  visiblePageIds: string[] | null;
+  searchQuery: string;
+  isCreateModalOpen: boolean;
+  isSettingsModalOpen: boolean;
+  newTitle: string;
+  newIcon: string;
+  isCreating: boolean;
+  createError: string | null;
+  modalVisibleIds: string[];
+  isSavingSettings: boolean;
+  settingsError: string | null;
+  onSearchQueryChange: (value: string) => void;
+  onOpenCreateModal: () => void;
+  onCloseCreateModal: () => void;
+  onNewTitleChange: (value: string) => void;
+  onNewIconChange: (value: string) => void;
+  onCreatePage: (e: React.FormEvent<HTMLFormElement>) => void;
+  onOpenSettingsModal: () => void;
+  onCloseSettingsModal: () => void;
+  onToggleModalPageId: (id: string) => void;
+  onSelectAllPages: () => void;
+  onDeselectAllPages: () => void;
+  onSaveSettings: () => void;
 }
 
 function formatLastEditedTime(isoTimestamp: string): string {
@@ -20,158 +49,37 @@ function formatLastEditedTime(isoTimestamp: string): string {
   if (Number.isNaN(date.getTime())) {
     return isoTimestamp;
   }
-  return date.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+  return date.toLocaleDateString(DASHBOARD_DATE_LOCALE, DASHBOARD_DATE_FORMAT_OPTIONS);
 }
 
 export function DashboardView({
-  initialPages,
-  initialSettings,
+  user,
+  pages,
+  displayedPages,
+  visiblePageIds,
+  searchQuery,
+  isCreateModalOpen,
+  isSettingsModalOpen,
+  newTitle,
+  newIcon,
+  isCreating,
+  createError,
+  modalVisibleIds,
+  isSavingSettings,
+  settingsError,
+  onSearchQueryChange,
+  onOpenCreateModal,
+  onCloseCreateModal,
+  onNewTitleChange,
+  onNewIconChange,
+  onCreatePage,
+  onOpenSettingsModal,
+  onCloseSettingsModal,
+  onToggleModalPageId,
+  onSelectAllPages,
+  onDeselectAllPages,
+  onSaveSettings,
 }: DashboardViewProps): React.JSX.Element {
-  const router = useRouter();
-  const [pages, setPages] = useState<DashboardPageItem[]>(initialPages);
-  const [visiblePageIds, setVisiblePageIds] = useState<string[] | null>(
-    initialSettings.visiblePageIds
-  );
-
-  const [searchQuery, setSearchQuery] = useState("");
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
-
-  const [newTitle, setNewTitle] = useState("");
-  const [newIcon, setNewIcon] = useState("📄");
-  const [isCreating, setIsCreating] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
-
-  const [modalVisibleIds, setModalVisibleIds] = useState<string[]>(
-    initialSettings.visiblePageIds ?? initialPages.map((page) => page.id)
-  );
-  const [isSavingSettings, setIsSavingSettings] = useState(false);
-  const [settingsError, setSettingsError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setPages(initialPages);
-  }, [initialPages]);
-
-  useEffect(() => {
-    setVisiblePageIds(initialSettings.visiblePageIds);
-  }, [initialSettings.visiblePageIds]);
-
-  useEffect(() => {
-    const handleFocus = () => {
-      router.refresh();
-    };
-    window.addEventListener("focus", handleFocus);
-    return () => window.removeEventListener("focus", handleFocus);
-  }, [router]);
-
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-  const displayedPages = pages.filter((page) => {
-    const matchesVisibility = visiblePageIds === null || visiblePageIds.includes(page.id);
-    const matchesSearch =
-      normalizedQuery === "" ||
-      page.title.toLowerCase().includes(normalizedQuery) ||
-      Boolean(page.icon?.includes(searchQuery.trim()));
-    return matchesVisibility && matchesSearch;
-  });
-
-  async function handleCreatePage(e: React.FormEvent<HTMLFormElement>): Promise<void> {
-    e.preventDefault();
-    if (!newTitle.trim()) return;
-
-    setIsCreating(true);
-    setCreateError(null);
-
-    try {
-      const res = await fetch("/api/notion/pages", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: newTitle.trim(),
-          icon: newIcon,
-        }),
-      });
-
-      if (!res.ok) {
-        const data = (await res.json()) as { error?: string };
-        throw new Error(data.error || "Failed to create page");
-      }
-
-      const data = (await res.json()) as { page: DashboardPageItem; diagramId?: string };
-      setPages((prev) => [data.page, ...prev]);
-
-      if (visiblePageIds !== null) {
-        const updatedVisibility = [data.page.id, ...visiblePageIds];
-        setVisiblePageIds(updatedVisibility);
-        await fetch("/api/dashboard/settings", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ visiblePageIds: updatedVisibility }),
-        });
-      }
-
-      setIsCreateModalOpen(false);
-      setNewTitle("");
-      setNewIcon("📄");
-
-      router.push(`/workspace/${data.page.id}`);
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Creation failed";
-      setCreateError(message);
-    } finally {
-      setIsCreating(false);
-    }
-  }
-
-  function openSettingsModal(): void {
-    setModalVisibleIds(visiblePageIds ?? pages.map((page) => page.id));
-    setSettingsError(null);
-    setIsSettingsModalOpen(true);
-  }
-
-  function toggleModalPageId(id: string): void {
-    setModalVisibleIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  }
-
-  function selectAllPages(): void {
-    setModalVisibleIds(pages.map((page) => page.id));
-  }
-
-  function deselectAllPages(): void {
-    setModalVisibleIds([]);
-  }
-
-  async function handleSaveSettings(): Promise<void> {
-    setIsSavingSettings(true);
-    setSettingsError(null);
-
-    try {
-      const res = await fetch("/api/dashboard/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ visiblePageIds: modalVisibleIds }),
-      });
-
-      if (!res.ok) {
-        const data = (await res.json()) as { error?: string };
-        throw new Error(data.error || "Failed to save settings");
-      }
-
-      setVisiblePageIds(modalVisibleIds);
-      setIsSettingsModalOpen(false);
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Failed to save settings";
-      setSettingsError(message);
-    } finally {
-      setIsSavingSettings(false);
-    }
-  }
-
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 p-6 sm:p-8">
       <div className="mx-auto max-w-5xl">
@@ -198,7 +106,7 @@ export function DashboardView({
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={openSettingsModal}
+              onClick={onOpenSettingsModal}
               className="inline-flex items-center gap-2 rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 shadow-sm hover:bg-zinc-50 dark:hover:bg-zinc-800 transition"
               aria-label="Manage Visible Pages"
             >
@@ -208,7 +116,7 @@ export function DashboardView({
 
             <button
               type="button"
-              onClick={() => setIsCreateModalOpen(true)}
+              onClick={onOpenCreateModal}
               className="inline-flex items-center gap-2 rounded-md bg-zinc-900 dark:bg-zinc-100 px-3.5 py-1.5 text-xs font-medium text-white dark:text-zinc-900 shadow-sm hover:bg-zinc-800 dark:hover:bg-zinc-200 transition"
               aria-label="New Notion Page"
             >
@@ -217,6 +125,7 @@ export function DashboardView({
             </button>
 
             <ThemeToggle />
+            <UserMenu user={user} />
           </div>
         </header>
 
@@ -226,14 +135,14 @@ export function DashboardView({
             <input
               type="text"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => onSearchQueryChange(e.target.value)}
               placeholder="Search Notion architecture pages..."
               className="w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 pl-9 pr-8 py-2 text-sm text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-500 dark:focus:ring-zinc-400"
             />
             {searchQuery && (
               <button
                 type="button"
-                onClick={() => setSearchQuery("")}
+                onClick={() => onSearchQueryChange("")}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
                 aria-label="Clear search"
               >
@@ -258,7 +167,7 @@ export function DashboardView({
               {visiblePageIds !== null && visiblePageIds.length === 0 ? (
                 <button
                   type="button"
-                  onClick={openSettingsModal}
+                  onClick={onOpenSettingsModal}
                   className="inline-flex items-center gap-2 rounded-md bg-zinc-900 dark:bg-zinc-100 px-3 py-1.5 text-xs font-medium text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition"
                 >
                   Configure Visible Pages
@@ -266,7 +175,7 @@ export function DashboardView({
               ) : searchQuery ? (
                 <button
                   type="button"
-                  onClick={() => setSearchQuery("")}
+                  onClick={() => onSearchQueryChange("")}
                   className="text-xs text-zinc-600 dark:text-zinc-400 underline hover:text-zinc-900 dark:hover:text-zinc-100"
                 >
                   Clear Search Filter
@@ -282,7 +191,7 @@ export function DashboardView({
                 >
                   <div>
                     <div className="flex items-center gap-2 mb-2">
-                      <span className="text-xl">{page.icon || "📄"}</span>
+                      <span className="text-xl">{page.icon || DEFAULT_PAGE_ICON}</span>
                       <h3 className="font-semibold text-zinc-900 dark:text-zinc-100 truncate">
                         {page.title}
                       </h3>
@@ -355,7 +264,7 @@ export function DashboardView({
               </h2>
               <button
                 type="button"
-                onClick={() => setIsCreateModalOpen(false)}
+                onClick={onCloseCreateModal}
                 className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
                 aria-label="Close dialog"
               >
@@ -363,7 +272,7 @@ export function DashboardView({
               </button>
             </div>
 
-            <form onSubmit={handleCreatePage} className="space-y-4">
+            <form onSubmit={onCreatePage} className="space-y-4">
               <div>
                 <label
                   htmlFor="page-title-input"
@@ -376,7 +285,7 @@ export function DashboardView({
                   type="text"
                   required
                   value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
+                  onChange={(e) => onNewTitleChange(e.target.value)}
                   placeholder="e.g. Auth Service RFC"
                   className="w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-zinc-500"
                 />
@@ -386,7 +295,7 @@ export function DashboardView({
                 <span className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-2">
                   Page Icon
                 </span>
-                <EmojiPicker value={newIcon} onChange={setNewIcon} disabled={isCreating} />
+                <EmojiPicker value={newIcon} onChange={onNewIconChange} disabled={isCreating} />
               </div>
 
               {createError && (
@@ -398,7 +307,7 @@ export function DashboardView({
               <div className="flex justify-end gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
                 <button
                   type="button"
-                  onClick={() => setIsCreateModalOpen(false)}
+                  onClick={onCloseCreateModal}
                   disabled={isCreating}
                   className="rounded-md px-3 py-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
                 >
@@ -435,7 +344,7 @@ export function DashboardView({
               </h2>
               <button
                 type="button"
-                onClick={() => setIsSettingsModalOpen(false)}
+                onClick={onCloseSettingsModal}
                 className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
                 aria-label="Close dialog"
               >
@@ -453,14 +362,14 @@ export function DashboardView({
               <div className="flex items-center gap-3">
                 <button
                   type="button"
-                  onClick={selectAllPages}
+                  onClick={onSelectAllPages}
                   className="text-zinc-600 dark:text-zinc-400 hover:underline"
                 >
                   Select All
                 </button>
                 <button
                   type="button"
-                  onClick={deselectAllPages}
+                  onClick={onDeselectAllPages}
                   className="text-zinc-600 dark:text-zinc-400 hover:underline"
                 >
                   Deselect All
@@ -475,11 +384,11 @@ export function DashboardView({
                   <button
                     key={page.id}
                     type="button"
-                    onClick={() => toggleModalPageId(page.id)}
+                    onClick={() => onToggleModalPageId(page.id)}
                     className="w-full flex items-center justify-between p-2 rounded-md hover:bg-zinc-50 dark:hover:bg-zinc-800 border border-transparent hover:border-zinc-200 dark:hover:border-zinc-700 transition text-left"
                   >
                     <div className="flex items-center gap-2 truncate">
-                      <span>{page.icon || "📄"}</span>
+                      <span>{page.icon || DEFAULT_PAGE_ICON}</span>
                       <span className="text-xs font-medium text-zinc-800 dark:text-zinc-200 truncate">
                         {page.title}
                       </span>
@@ -507,7 +416,7 @@ export function DashboardView({
             <div className="flex justify-end gap-2 pt-3 border-t border-zinc-100 dark:border-zinc-800">
               <button
                 type="button"
-                onClick={() => setIsSettingsModalOpen(false)}
+                onClick={onCloseSettingsModal}
                 disabled={isSavingSettings}
                 className="rounded-md px-3 py-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
               >
@@ -515,7 +424,7 @@ export function DashboardView({
               </button>
               <button
                 type="button"
-                onClick={handleSaveSettings}
+                onClick={onSaveSettings}
                 disabled={isSavingSettings}
                 className="inline-flex items-center gap-2 rounded-md bg-zinc-900 dark:bg-zinc-100 px-4 py-1.5 text-xs font-medium text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-50 transition"
               >
