@@ -21,7 +21,11 @@ export function UserMenu({ user }: UserMenuProps): React.JSX.Element | null {
     if (!isOpen) return;
 
     const handleMouseDown = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+      if (
+        containerRef.current &&
+        event.target instanceof Node &&
+        !containerRef.current.contains(event.target)
+      ) {
         setIsOpen(false);
       }
     };

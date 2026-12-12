@@ -12,7 +12,7 @@ export type ApiUserIdResult =
 
 export async function getOptionalApiSession(): Promise<MinimalSession | null> {
   try {
-    return (await auth()) as MinimalSession | null;
+    return await auth();
   } catch {
     return null;
   }
@@ -21,7 +21,7 @@ export async function getOptionalApiSession(): Promise<MinimalSession | null> {
 export async function requireApiSession(): Promise<ApiSessionResult> {
   let session: MinimalSession | null = null;
   try {
-    session = (await auth()) as MinimalSession | null;
+    session = await auth();
   } catch {
     return {
       errorResponse: NextResponse.json(

@@ -1,4 +1,5 @@
 import { type AppStatePersisted, toNormalizedZoom } from "@/types/diagram";
+import { isRecord } from "@/utils/type-guards";
 
 export const DEFAULT_APP_STATE: AppStatePersisted = {
   viewBackgroundColor: "#ffffff",
@@ -9,8 +10,8 @@ export const DEFAULT_APP_STATE: AppStatePersisted = {
 };
 
 function extractZoomValue(zoom: unknown): number {
-  if (typeof zoom === "object" && zoom !== null && "value" in zoom) {
-    const candidate = (zoom as { value: unknown }).value;
+  if (isRecord(zoom) && "value" in zoom) {
+    const candidate = zoom.value;
     if (typeof candidate === "number" && Number.isFinite(candidate)) {
       return candidate;
     }
@@ -21,8 +22,8 @@ function extractZoomValue(zoom: unknown): number {
   return 1;
 }
 
-export function sanitizeAppState(rawState?: Record<string, unknown> | null): AppStatePersisted {
-  if (!rawState) {
+export function sanitizeAppState(rawState?: unknown): AppStatePersisted {
+  if (!isRecord(rawState)) {
     return { ...DEFAULT_APP_STATE };
   }
 

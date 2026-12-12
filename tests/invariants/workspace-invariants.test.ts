@@ -85,4 +85,39 @@ describe("Workspace Architecture Invariants", () => {
       expect(content).not.toMatch(/\/\/\s*Step\s*\d+/i);
     }
   });
+
+  it("test_invariant_no_type_casting_in_src", () => {
+    // Arrange
+    const srcRoot = path.resolve(process.cwd(), "src");
+    const allowedBrandFiles = new Set([path.join(srcRoot, "types", "diagram.ts")]);
+    const collectTsFiles = (dir: string): string[] => {
+      const results: string[] = [];
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          results.push(...collectTsFiles(fullPath));
+        } else if (entry.isFile() && (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx"))) {
+          results.push(fullPath);
+        }
+      }
+      return results;
+    };
+
+    // Act
+    const violations: string[] = [];
+    for (const file of collectTsFiles(srcRoot)) {
+      if (allowedBrandFiles.has(file)) continue;
+      const lines = fs.readFileSync(file, "utf-8").split("\n");
+      lines.forEach((line, index) => {
+        const trimmed = line.trim();
+        if (trimmed.startsWith("import ") || trimmed.startsWith("export ")) return;
+        if (/\bas\s+(?!const\b)[A-Za-z_{[(]/.test(line)) {
+          violations.push(`${path.relative(process.cwd(), file)}:${index + 1}: ${trimmed}`);
+        }
+      });
+    }
+
+    // Assert
+    expect(violations).toEqual([]);
+  });
 });

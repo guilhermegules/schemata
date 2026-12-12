@@ -60,16 +60,12 @@ export function ExcalidrawWrapper({
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const latestDataRef = useRef<{
     elements: readonly ExcalidrawElement[];
-    appState: Partial<AppState>;
+    appState: Partial<AppState> | Partial<AppStatePersisted>;
   }>({
     elements: initialElements,
-    appState: (initialAppState
-      ? { ...initialAppState, gridSize: initialAppState.gridSize ?? undefined }
-      : {}) as Partial<AppState>,
+    appState: initialAppState ?? {},
   });
-  const initialSanitizedState = sanitizeAppState(
-    initialAppState as Record<string, unknown> | undefined
-  );
+  const initialSanitizedState = sanitizeAppState(initialAppState);
   const lastSavedSnapshotRef = useRef<string>(
     JSON.stringify({
       elements: initialElements.filter((el) => !el.isDeleted),
@@ -83,7 +79,7 @@ export function ExcalidrawWrapper({
       if (isReadOnly) return;
       setSaveStatus("saving");
 
-      const sanitizedState = sanitizeAppState(appState as unknown as Record<string, unknown>);
+      const sanitizedState = sanitizeAppState(appState);
       const payload = {
         ...(notionPageId ? { notionPageId } : {}),
         elements,
@@ -118,7 +114,7 @@ export function ExcalidrawWrapper({
   const flushViaBeacon = useCallback(() => {
     if (!hasPendingChangesRef.current || isReadOnly) return;
     const { elements, appState } = latestDataRef.current;
-    const sanitizedState = sanitizeAppState(appState as unknown as Record<string, unknown>);
+    const sanitizedState = sanitizeAppState(appState);
     const payload = JSON.stringify({
       ...(notionPageId ? { notionPageId } : {}),
       elements,
@@ -160,7 +156,7 @@ export function ExcalidrawWrapper({
   ) => {
     if (isReadOnly) return;
 
-    const sanitizedState = sanitizeAppState(appState as unknown as Record<string, unknown>);
+    const sanitizedState = sanitizeAppState(appState);
     const nextSnapshot = JSON.stringify({
       elements: elements.filter((el) => !el.isDeleted),
       appState: sanitizedState,

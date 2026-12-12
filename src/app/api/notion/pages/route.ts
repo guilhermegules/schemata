@@ -4,6 +4,7 @@ import { requireApiSession } from "@/lib/api-auth";
 import { diagramService } from "@/lib/diagram-service";
 import { createNotionPage } from "@/lib/notion";
 import { getUserNotionCredentials } from "@/lib/notion-credentials";
+import { isRecord } from "@/utils/type-guards";
 
 export async function POST(req: Request): Promise<NextResponse> {
   const authResult = await requireApiSession();
@@ -13,16 +14,13 @@ export async function POST(req: Request): Promise<NextResponse> {
   const { session } = authResult;
 
   try {
-    const [body, userCredentials] = await Promise.all([
-      req.json() as Promise<unknown>,
-      getUserNotionCredentials(session?.user?.id),
-    ]);
-    if (typeof body !== "object" || body === null) {
+    const [body, userCredentials]: [unknown, Awaited<ReturnType<typeof getUserNotionCredentials>>] =
+      await Promise.all([req.json(), getUserNotionCredentials(session?.user?.id)]);
+    if (!isRecord(body)) {
       return NextResponse.json({ error: "Invalid payload: must be an object" }, { status: 400 });
     }
 
-    const payload = body as { title?: unknown; icon?: unknown };
-    if (typeof payload.title !== "string" || payload.title.trim().length === 0) {
+    if (typeof body.title !== "string" || body.title.trim().length === 0) {
       return NextResponse.json(
         { error: "Title is required and must be a non-empty string" },
         { status: 400 }
@@ -31,8 +29,8 @@ export async function POST(req: Request): Promise<NextResponse> {
 
     const page = await createNotionPage(
       {
-        title: payload.title.trim(),
-        icon: typeof payload.icon === "string" ? payload.icon : undefined,
+        title: body.title.trim(),
+        icon: typeof body.icon === "string" ? body.icon : undefined,
       },
       userCredentials ?? undefined
     );

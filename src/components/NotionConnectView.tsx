@@ -8,6 +8,7 @@ import { useState } from "react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { UserMenu } from "@/components/UserMenu";
 import type { SessionUser } from "@/types/auth";
+import { isRecord } from "@/utils/type-guards";
 
 export interface NotionConnectViewProps {
   user: SessionUser | null;
@@ -22,6 +23,18 @@ interface CredentialsApiResponse {
   databaseId?: string;
   maskedApiKey?: string;
   error?: string;
+}
+
+function parseCredentialsApiResponse(raw: unknown): CredentialsApiResponse {
+  if (!isRecord(raw)) {
+    return {};
+  }
+  return {
+    configured: typeof raw.configured === "boolean" ? raw.configured : undefined,
+    databaseId: typeof raw.databaseId === "string" ? raw.databaseId : undefined,
+    maskedApiKey: typeof raw.maskedApiKey === "string" ? raw.maskedApiKey : undefined,
+    error: typeof raw.error === "string" ? raw.error : undefined,
+  };
 }
 
 export function NotionConnectView({
@@ -63,7 +76,8 @@ export function NotionConnectView({
         }),
       });
 
-      const data = (await response.json().catch(() => ({}))) as CredentialsApiResponse;
+      const raw: unknown = await response.json().catch(() => ({}));
+      const data = parseCredentialsApiResponse(raw);
 
       if (!response.ok) {
         setErrorMessage(data.error || "Failed to verify Notion credentials.");
@@ -94,7 +108,8 @@ export function NotionConnectView({
         method: "DELETE",
       });
 
-      const data = (await response.json().catch(() => ({}))) as CredentialsApiResponse;
+      const raw: unknown = await response.json().catch(() => ({}));
+      const data = parseCredentialsApiResponse(raw);
       if (!response.ok) {
         setErrorMessage(data.error || "Failed to disconnect Notion.");
         return;

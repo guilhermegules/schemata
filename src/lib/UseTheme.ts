@@ -17,7 +17,7 @@ export function useTheme(): {
   const [systemIsDark, setSystemIsDark] = useState<boolean>(false);
 
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY) as ThemePreference | null;
+    const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === "light" || saved === "dark" || saved === "system") {
       setThemePreferenceState(saved);
     }

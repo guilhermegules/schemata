@@ -40,13 +40,17 @@ export function shouldAutoRedirectToGitHub(error?: string, loggedOut?: boolean):
   return Boolean(!error && !loggedOut);
 }
 
+function isAuthErrorCode(value: string): value is AuthErrorCode {
+  return Object.hasOwn(AUTH_ERROR_MESSAGES, value);
+}
+
 export function resolveAuthError(error?: string): { title: string; description: string } | null {
   if (!error) {
     return null;
   }
 
-  if (Object.hasOwn(AUTH_ERROR_MESSAGES, error)) {
-    return AUTH_ERROR_MESSAGES[error as AuthErrorCode];
+  if (isAuthErrorCode(error)) {
+    return AUTH_ERROR_MESSAGES[error];
   }
 
   return AUTH_ERROR_MESSAGES.Default;

@@ -10,10 +10,10 @@ export async function POST(req: Request) {
 
   try {
     const formData = await req.formData();
-    const file = formData.get("file") as File | null;
-    const diagramId = formData.get("diagramId") as string | null;
+    const file = formData.get("file");
+    const diagramId = formData.get("diagramId");
 
-    if (!file || !diagramId) {
+    if (!(file instanceof File) || typeof diagramId !== "string" || diagramId.length === 0) {
       return NextResponse.json({ error: "Missing file or diagramId" }, { status: 400 });
     }
 

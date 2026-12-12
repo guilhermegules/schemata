@@ -7,6 +7,7 @@ import {
   maskNotionApiKey,
   setUserNotionCredentials,
 } from "@/lib/notion-credentials";
+import { isRecord } from "@/utils/type-guards";
 
 export async function GET(): Promise<NextResponse> {
   const authResult = await requireApiUserId();
@@ -42,13 +43,12 @@ export async function POST(req: Request): Promise<NextResponse> {
     return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
   }
 
-  if (!body || typeof body !== "object" || Array.isArray(body)) {
+  if (!isRecord(body)) {
     return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
   }
 
-  const record = body as Record<string, unknown>;
-  const apiKey = typeof record.apiKey === "string" ? record.apiKey.trim() : "";
-  const databaseId = typeof record.databaseId === "string" ? record.databaseId.trim() : "";
+  const apiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
+  const databaseId = typeof body.databaseId === "string" ? body.databaseId.trim() : "";
 
   if (!apiKey) {
     return NextResponse.json({ error: "Notion API token is required." }, { status: 400 });

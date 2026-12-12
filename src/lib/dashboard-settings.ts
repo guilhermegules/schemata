@@ -1,19 +1,31 @@
 import { Firestore } from "@google-cloud/firestore";
 import type { DashboardSettings } from "@/types/dashboard";
+import { isRecord, isStringArray } from "@/utils/type-guards";
 
-const globalForSettings = globalThis as unknown as {
-  schemataDashboardSettings?: DashboardSettings;
-};
+declare global {
+  var schemataDashboardSettings: DashboardSettings | undefined;
+}
 
 function getMemorySettings(): DashboardSettings {
-  if (!globalForSettings.schemataDashboardSettings) {
-    globalForSettings.schemataDashboardSettings = { visiblePageIds: null };
+  if (!globalThis.schemataDashboardSettings) {
+    globalThis.schemataDashboardSettings = { visiblePageIds: null };
   }
-  return globalForSettings.schemataDashboardSettings;
+  return globalThis.schemataDashboardSettings;
 }
 
 function setMemorySettings(settings: DashboardSettings): void {
-  globalForSettings.schemataDashboardSettings = settings;
+  globalThis.schemataDashboardSettings = settings;
+}
+
+function parseDashboardSettings(data: unknown): DashboardSettings {
+  if (!isRecord(data)) {
+    return { visiblePageIds: null };
+  }
+
+  return {
+    visiblePageIds: isStringArray(data.visiblePageIds) ? data.visiblePageIds : null,
+    ...(typeof data.updatedAt === "string" ? { updatedAt: data.updatedAt } : {}),
+  };
 }
 
 function getFirestoreClient(): Firestore | null {
@@ -36,7 +48,7 @@ export async function getDashboardSettings(): Promise<DashboardSettings> {
     if (!snap.exists) {
       return { visiblePageIds: null };
     }
-    return snap.data() as DashboardSettings;
+    return parseDashboardSettings(snap.data());
   }
   return getMemorySettings();
 }

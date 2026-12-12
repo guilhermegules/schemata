@@ -3,10 +3,25 @@ import { requireApiSession } from "@/lib/api-auth";
 import { diagramService } from "@/lib/diagram-service";
 import { saveNotionExcalidrawData } from "@/lib/notion";
 import { getUserNotionCredentials } from "@/lib/notion-credentials";
+import { sanitizeAppState } from "@/lib/sanitizer";
 import type { DiagramUpdateInput } from "@/types/diagram";
+import { isExcalidrawElement, isRecord, parseFileRefs } from "@/utils/type-guards";
 
 interface DiagramSavePayload extends DiagramUpdateInput {
   notionPageId?: string;
+}
+
+function parseDiagramSavePayload(raw: unknown): DiagramSavePayload {
+  if (!isRecord(raw)) {
+    return {};
+  }
+  return {
+    ...(typeof raw.title === "string" ? { title: raw.title } : {}),
+    ...(typeof raw.notionPageId === "string" ? { notionPageId: raw.notionPageId } : {}),
+    ...(Array.isArray(raw.elements) ? { elements: raw.elements.filter(isExcalidrawElement) } : {}),
+    ...(raw.appState !== undefined ? { appState: sanitizeAppState(raw.appState) } : {}),
+    ...(isRecord(raw.fileRefs) ? { fileRefs: parseFileRefs(raw.fileRefs) } : {}),
+  };
 }
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -28,7 +43,8 @@ async function handleDiagramSave(req: Request, params: Promise<{ id: string }>) 
   const { session } = authResult;
 
   try {
-    const [{ id }, body] = await Promise.all([params, req.json() as Promise<DiagramSavePayload>]);
+    const [{ id }, rawBody]: [{ id: string }, unknown] = await Promise.all([params, req.json()]);
+    const body = parseDiagramSavePayload(rawBody);
     let updated = await diagramService.update(id, body);
 
     if (!updated && body.notionPageId) {

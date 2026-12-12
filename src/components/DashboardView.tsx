@@ -11,6 +11,44 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { UserMenu } from "@/components/UserMenu";
 import type { SessionUser } from "@/types/auth";
 import type { DashboardPageItem, DashboardSettings } from "@/types/dashboard";
+import { isRecord } from "@/utils/type-guards";
+
+function parseApiError(raw: unknown, fallback: string): string {
+  if (isRecord(raw) && typeof raw.error === "string" && raw.error.length > 0) {
+    return raw.error;
+  }
+  return fallback;
+}
+
+function parseCreatePageResponse(raw: unknown): {
+  page: DashboardPageItem;
+  diagramId?: string;
+} | null {
+  if (!isRecord(raw) || !isRecord(raw.page)) {
+    return null;
+  }
+  const page = raw.page;
+  if (
+    typeof page.id !== "string" ||
+    typeof page.title !== "string" ||
+    typeof page.lastEditedTime !== "string" ||
+    typeof page.url !== "string"
+  ) {
+    return null;
+  }
+  return {
+    page: {
+      id: page.id,
+      title: page.title,
+      icon: typeof page.icon === "string" ? page.icon : undefined,
+      lastEditedTime: page.lastEditedTime,
+      url: page.url,
+      diagramId: typeof page.diagramId === "string" ? page.diagramId : undefined,
+      diagramTitle: typeof page.diagramTitle === "string" ? page.diagramTitle : undefined,
+    },
+    diagramId: typeof raw.diagramId === "string" ? raw.diagramId : undefined,
+  };
+}
 
 interface DashboardViewProps {
   initialPages: DashboardPageItem[];
@@ -100,11 +138,15 @@ export function DashboardView({
       });
 
       if (!res.ok) {
-        const data = (await res.json()) as { error?: string };
-        throw new Error(data.error || "Failed to create page");
+        const errorBody: unknown = await res.json().catch(() => null);
+        throw new Error(parseApiError(errorBody, "Failed to create page"));
       }
 
-      const data = (await res.json()) as { page: DashboardPageItem; diagramId?: string };
+      const rawData: unknown = await res.json();
+      const data = parseCreatePageResponse(rawData);
+      if (!data) {
+        throw new Error("Invalid response when creating page");
+      }
       setPages((prev) => [data.page, ...prev]);
 
       if (visiblePageIds !== null) {
@@ -162,8 +204,8 @@ export function DashboardView({
       });
 
       if (!res.ok) {
-        const data = (await res.json()) as { error?: string };
-        throw new Error(data.error || "Failed to save settings");
+        const errorBody: unknown = await res.json().catch(() => null);
+        throw new Error(parseApiError(errorBody, "Failed to save settings"));
       }
 
       setVisiblePageIds(modalVisibleIds);

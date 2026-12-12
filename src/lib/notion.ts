@@ -1,5 +1,10 @@
 import { Client } from "@notionhq/client";
+import type {
+  BlockObjectRequest,
+  UpdateBlockParameters,
+} from "@notionhq/client/build/src/api-endpoints";
 import { blocksToMarkdown, preserveNotionEmbeds } from "@/lib/notion-markdown";
+import { sanitizeAppState } from "@/lib/sanitizer";
 import type {
   NotionBlockItem,
   NotionPageDetail,
@@ -9,6 +14,7 @@ import type {
   PersistedExcalidrawScene,
 } from "@/types/notion";
 import type { NotionCredentials } from "@/types/notion-credentials";
+import { isExcalidrawElement, isRecord } from "@/utils/type-guards";
 
 export { blocksToMarkdown } from "@/lib/notion-markdown";
 
@@ -81,7 +87,227 @@ const ALLOWED_TEXT_BLOCK_TYPES = [
   "quote",
   "callout",
   "code",
-];
+] as const;
+
+type AllowedTextBlockType = (typeof ALLOWED_TEXT_BLOCK_TYPES)[number];
+
+function isAllowedTextBlockType(value: string): value is AllowedTextBlockType {
+  return ALLOWED_TEXT_BLOCK_TYPES.some((type) => type === value);
+}
+
+function parseRichTextItems(value: unknown): MinimalRichTextItem[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const items: MinimalRichTextItem[] = [];
+  for (const item of value) {
+    if (!isRecord(item)) continue;
+    const textObj = isRecord(item.text)
+      ? {
+          content: typeof item.text.content === "string" ? item.text.content : undefined,
+        }
+      : undefined;
+    items.push({
+      plain_text: typeof item.plain_text === "string" ? item.plain_text : undefined,
+      type: typeof item.type === "string" ? item.type : undefined,
+      text: textObj,
+    });
+  }
+  return items;
+}
+
+function parseRawNotionPage(value: unknown): RawNotionPage | null {
+  if (!isRecord(value) || typeof value.id !== "string") {
+    return null;
+  }
+
+  let properties: RawNotionPage["properties"];
+  if (isRecord(value.properties)) {
+    const parsedProps: NonNullable<RawNotionPage["properties"]> = {};
+    for (const [key, prop] of Object.entries(value.properties)) {
+      if (!isRecord(prop)) continue;
+      parsedProps[key] = {
+        ...prop,
+        type: typeof prop.type === "string" ? prop.type : undefined,
+        title: parseRichTextItems(prop.title),
+        rich_text: parseRichTextItems(prop.rich_text),
+      };
+    }
+    properties = parsedProps;
+  }
+
+  const icon = isRecord(value.icon)
+    ? {
+        type: typeof value.icon.type === "string" ? value.icon.type : undefined,
+        emoji: typeof value.icon.emoji === "string" ? value.icon.emoji : undefined,
+      }
+    : undefined;
+
+  return {
+    id: value.id,
+    url: typeof value.url === "string" ? value.url : undefined,
+    last_edited_time:
+      typeof value.last_edited_time === "string" ? value.last_edited_time : undefined,
+    icon,
+    properties,
+  };
+}
+
+function parseRawNotionPages(response: unknown): RawNotionPage[] {
+  if (!isRecord(response) || !Array.isArray(response.results)) {
+    return [];
+  }
+  const pages: RawNotionPage[] = [];
+  for (const item of response.results) {
+    const parsed = parseRawNotionPage(item);
+    if (parsed) {
+      pages.push(parsed);
+    }
+  }
+  return pages;
+}
+
+function parseRichTextContainer(value: unknown): { rich_text?: MinimalRichTextItem[] } | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  return { rich_text: parseRichTextItems(value.rich_text) };
+}
+
+function parseRawNotionBlock(value: unknown): RawNotionBlock | null {
+  if (!isRecord(value) || typeof value.id !== "string" || typeof value.type !== "string") {
+    return null;
+  }
+
+  const embed = isRecord(value.embed)
+    ? { url: typeof value.embed.url === "string" ? value.embed.url : undefined }
+    : undefined;
+
+  let image: RawNotionBlock["image"];
+  if (isRecord(value.image)) {
+    const imgType =
+      value.image.type === "file" || value.image.type === "external" ? value.image.type : undefined;
+    image = {
+      type: imgType,
+      file:
+        isRecord(value.image.file) && typeof value.image.file.url === "string"
+          ? { url: value.image.file.url }
+          : undefined,
+      external:
+        isRecord(value.image.external) && typeof value.image.external.url === "string"
+          ? { url: value.image.external.url }
+          : undefined,
+    };
+  }
+
+  return {
+    id: value.id,
+    type: value.type,
+    has_children: typeof value.has_children === "boolean" ? value.has_children : undefined,
+    paragraph: parseRichTextContainer(value.paragraph),
+    heading_1: parseRichTextContainer(value.heading_1),
+    heading_2: parseRichTextContainer(value.heading_2),
+    heading_3: parseRichTextContainer(value.heading_3),
+    bulleted_list_item: parseRichTextContainer(value.bulleted_list_item),
+    numbered_list_item: parseRichTextContainer(value.numbered_list_item),
+    to_do: parseRichTextContainer(value.to_do),
+    toggle: parseRichTextContainer(value.toggle),
+    quote: parseRichTextContainer(value.quote),
+    callout: parseRichTextContainer(value.callout),
+    code: parseRichTextContainer(value.code),
+    embed,
+    image,
+  };
+}
+
+function parseRawNotionBlocks(response: unknown): RawNotionBlock[] {
+  if (!isRecord(response) || !Array.isArray(response.results)) {
+    return [];
+  }
+  const blocks: RawNotionBlock[] = [];
+  for (const item of response.results) {
+    const parsed = parseRawNotionBlock(item);
+    if (parsed) {
+      blocks.push(parsed);
+    }
+  }
+  return blocks;
+}
+
+type TextRichTextItem = { type: "text"; text: { content: string } };
+
+function buildBlockUpdatePayload(
+  blockId: string,
+  type: AllowedTextBlockType,
+  richText: TextRichTextItem[]
+): UpdateBlockParameters {
+  switch (type) {
+    case "paragraph":
+      return { block_id: blockId, paragraph: { rich_text: richText } };
+    case "heading_1":
+      return { block_id: blockId, heading_1: { rich_text: richText } };
+    case "heading_2":
+      return { block_id: blockId, heading_2: { rich_text: richText } };
+    case "heading_3":
+      return { block_id: blockId, heading_3: { rich_text: richText } };
+    case "bulleted_list_item":
+      return { block_id: blockId, bulleted_list_item: { rich_text: richText } };
+    case "numbered_list_item":
+      return { block_id: blockId, numbered_list_item: { rich_text: richText } };
+    case "to_do":
+      return { block_id: blockId, to_do: { rich_text: richText } };
+    case "toggle":
+      return { block_id: blockId, toggle: { rich_text: richText } };
+    case "quote":
+      return { block_id: blockId, quote: { rich_text: richText } };
+    case "callout":
+      return { block_id: blockId, callout: { rich_text: richText } };
+    case "code":
+      return { block_id: blockId, code: { rich_text: richText } };
+  }
+}
+
+function buildBlockAppendChild(
+  type: AllowedTextBlockType,
+  richText: TextRichTextItem[]
+): BlockObjectRequest {
+  switch (type) {
+    case "paragraph":
+      return { object: "block", type: "paragraph", paragraph: { rich_text: richText } };
+    case "heading_1":
+      return { object: "block", type: "heading_1", heading_1: { rich_text: richText } };
+    case "heading_2":
+      return { object: "block", type: "heading_2", heading_2: { rich_text: richText } };
+    case "heading_3":
+      return { object: "block", type: "heading_3", heading_3: { rich_text: richText } };
+    case "bulleted_list_item":
+      return {
+        object: "block",
+        type: "bulleted_list_item",
+        bulleted_list_item: { rich_text: richText },
+      };
+    case "numbered_list_item":
+      return {
+        object: "block",
+        type: "numbered_list_item",
+        numbered_list_item: { rich_text: richText },
+      };
+    case "to_do":
+      return { object: "block", type: "to_do", to_do: { rich_text: richText } };
+    case "toggle":
+      return { object: "block", type: "toggle", toggle: { rich_text: richText } };
+    case "quote":
+      return { object: "block", type: "quote", quote: { rich_text: richText } };
+    case "callout":
+      return { object: "block", type: "callout", callout: { rich_text: richText } };
+    case "code":
+      return {
+        object: "block",
+        type: "code",
+        code: { rich_text: richText, language: "plain text" },
+      };
+  }
+}
 
 const mockPageStore = new Map<string, NotionPageDetail>([
   [
@@ -306,11 +532,15 @@ function mapRawPageToSummary(item: RawNotionPage): NotionPageSummary {
 
 async function resolveDataSourceId(client: Client, databaseId: string): Promise<string> {
   const cleanDbId = normalizeNotionId(databaseId);
-  const database = (await client.databases.retrieve({
+  const database: unknown = await client.databases.retrieve({
     database_id: cleanDbId,
-  })) as { data_sources?: Array<{ id: string }> };
+  });
 
-  const primaryDataSourceId = database.data_sources?.[0]?.id;
+  const dataSources =
+    isRecord(database) && Array.isArray(database.data_sources) ? database.data_sources : [];
+  const firstSource = dataSources[0];
+  const primaryDataSourceId =
+    isRecord(firstSource) && typeof firstSource.id === "string" ? firstSource.id : undefined;
   if (!primaryDataSourceId) {
     throw new Error(`Notion database ${cleanDbId} has no accessible data sources.`);
   }
@@ -330,20 +560,20 @@ export async function listNotionDatabasePages(
 
   if (databaseId) {
     const dataSourceId = await resolveDataSourceId(client, databaseId);
-    const response = (await client.dataSources.query({
+    const response: unknown = await client.dataSources.query({
       data_source_id: dataSourceId,
       page_size: 50,
       result_type: "page",
-    })) as { results?: RawNotionPage[] };
-    return (response.results || []).map(mapRawPageToSummary);
+    });
+    return parseRawNotionPages(response).map(mapRawPageToSummary);
   }
 
-  const searchResponse = (await client.search({
+  const searchResponse: unknown = await client.search({
     filter: { value: "page", property: "object" },
     page_size: 50,
-  })) as { results?: RawNotionPage[] };
+  });
 
-  return (searchResponse.results || []).map(mapRawPageToSummary);
+  return parseRawNotionPages(searchResponse).map(mapRawPageToSummary);
 }
 
 export async function createNotionPage(
@@ -389,19 +619,24 @@ export async function createNotionPage(
         type: "data_source_id" as const,
         data_source_id: await resolveDataSourceId(client, databaseId),
       }
-    : { type: "page_id" as const, page_id: normalizeNotionId(parentPageId as string) };
+    : { type: "page_id" as const, page_id: normalizeNotionId(parentPageId ?? "") };
 
-  const created = (await client.pages.create({
-    parent: parent as unknown as never,
-    icon: { type: "emoji", emoji: icon } as unknown as never,
+  const created: unknown = await client.pages.create({
+    parent,
+    icon: { type: "emoji", emoji: icon },
     properties: {
       title: {
         title: [{ type: "text", text: { content: trimmedTitle } }],
       },
-    } as unknown as never,
-  })) as RawNotionPage;
+    },
+  });
 
-  return mapRawPageToSummary(created);
+  const parsedCreated = parseRawNotionPage(created);
+  if (!parsedCreated) {
+    throw new Error("Unexpected response when creating Notion page.");
+  }
+
+  return mapRawPageToSummary(parsedCreated);
 }
 
 function parseExcalidrawProperty(
@@ -419,13 +654,13 @@ function parseExcalidrawProperty(
   }
 
   try {
-    const parsed = JSON.parse(rawJson) as Partial<PersistedExcalidrawScene>;
-    if (!parsed || !Array.isArray(parsed.elements)) {
+    const parsed: unknown = JSON.parse(rawJson);
+    if (!isRecord(parsed) || !Array.isArray(parsed.elements)) {
       return { elements: [] };
     }
     return {
-      elements: parsed.elements,
-      appState: parsed.appState,
+      elements: parsed.elements.filter(isExcalidrawElement),
+      appState: parsed.appState !== undefined ? sanitizeAppState(parsed.appState) : undefined,
     };
   } catch {
     return { elements: [] };
@@ -468,7 +703,7 @@ export async function saveNotionExcalidrawData(
       [EXCALIDRAW_DATA_PROPERTY]: {
         rich_text: chunks,
       },
-    } as unknown as never,
+    },
   });
 
   return true;
@@ -523,12 +758,12 @@ export async function getNotionPageDetail(
 
   const cleanPageId = normalizeNotionId(pageId);
 
-  const [rawPage, blocksResponse, markdownResponse] = await Promise.all([
-    client.pages.retrieve({ page_id: cleanPageId }) as Promise<RawNotionPage>,
+  const [rawPageResponse, blocksResponse, markdownResponse] = await Promise.all([
+    client.pages.retrieve({ page_id: cleanPageId }),
     client.blocks.children.list({
       block_id: cleanPageId,
       page_size: 100,
-    }) as Promise<{ results?: RawNotionBlock[] }>,
+    }),
     typeof client.pages.retrieveMarkdown === "function"
       ? client.pages
           .retrieveMarkdown({ page_id: cleanPageId, markdown_version: "v2" })
@@ -536,13 +771,14 @@ export async function getNotionPageDetail(
       : Promise.resolve(null),
   ]);
 
+  const rawPage = parseRawNotionPage(rawPageResponse) ?? { id: cleanPageId };
   const title = extractPageTitle(rawPage.properties);
   const iconEmoji = rawPage.icon?.type === "emoji" ? rawPage.icon.emoji : DEFAULT_PAGE_ICON;
   const pageUrl = rawPage.url || `https://notion.so/${cleanPageId}`;
   const lastEditedTime = rawPage.last_edited_time || new Date().toISOString();
 
   const blocks: NotionBlockItem[] = [];
-  for (const b of blocksResponse.results || []) {
+  for (const b of parseRawNotionBlocks(blocksResponse)) {
     const { type, content } = parseBlockContent(b);
     blocks.push({
       id: b.id,
@@ -579,12 +815,12 @@ export async function upsertNotionEmbedBlock(
   }
 
   const cleanPageId = normalizeNotionId(pageId);
-  const listData = (await client.blocks.children.list({
+  const listData: unknown = await client.blocks.children.list({
     block_id: cleanPageId,
     page_size: 100,
-  })) as { results?: RawNotionBlock[] };
+  });
 
-  const existingEmbed = (listData.results || []).find((b) => {
+  const existingEmbed = parseRawNotionBlocks(listData).find((b) => {
     return (
       b.type === "embed" &&
       Boolean(b.embed?.url && (b.embed.url.includes("/embed/") || b.embed.url === embedUrl))
@@ -594,12 +830,12 @@ export async function upsertNotionEmbedBlock(
   if (existingEmbed) {
     await client.blocks.update({
       block_id: existingEmbed.id,
-      embed: { url: embedUrl } as unknown as never,
+      embed: { url: embedUrl },
     });
     return { action: "updated", blockId: existingEmbed.id };
   }
 
-  const appendResponse = (await client.blocks.children.append({
+  const appendResponse: unknown = await client.blocks.children.append({
     block_id: cleanPageId,
     children: [
       {
@@ -608,12 +844,19 @@ export async function upsertNotionEmbedBlock(
         embed: {
           url: embedUrl,
         },
-      } as unknown as never,
+      },
     ],
-  })) as { results?: Array<{ id: string }> };
+  });
 
-  const createdBlock = appendResponse.results?.[0];
-  return { action: "appended", blockId: createdBlock?.id || "appended-block-id" };
+  const firstAppended =
+    isRecord(appendResponse) && Array.isArray(appendResponse.results)
+      ? appendResponse.results[0]
+      : undefined;
+  const createdBlockId =
+    isRecord(firstAppended) && typeof firstAppended.id === "string"
+      ? firstAppended.id
+      : "appended-block-id";
+  return { action: "appended", blockId: createdBlockId };
 }
 
 export async function updateNotionPageContent(
@@ -679,11 +922,11 @@ export async function updateNotionPageContent(
   let updatedTitle: string | undefined;
 
   if (updates.title !== undefined) {
-    const rawPage = (await client.pages.retrieve({
+    const rawPageResponse: unknown = await client.pages.retrieve({
       page_id: cleanPageId,
-    })) as RawNotionPage;
-
-    const titlePropName = findTitlePropertyName(rawPage.properties);
+    });
+    const rawPage = parseRawNotionPage(rawPageResponse);
+    const titlePropName = findTitlePropertyName(rawPage?.properties);
 
     await client.pages.update({
       page_id: cleanPageId,
@@ -691,7 +934,7 @@ export async function updateNotionPageContent(
         [titlePropName]: {
           title: [{ type: "text", text: { content: updates.title } }],
         },
-      } as unknown as never,
+      },
     });
 
     updatedTitle = updates.title;
@@ -732,17 +975,19 @@ export async function updateNotionPageContent(
 
   let updatedBlockCount = 0;
   if (Array.isArray(updates.blocks)) {
-    const allowedBlocks = updates.blocks.filter((b) => ALLOWED_TEXT_BLOCK_TYPES.includes(b.type));
+    const allowedBlocks: Array<{ id: string; type: AllowedTextBlockType; content: string }> = [];
+    for (const b of updates.blocks) {
+      if (isAllowedTextBlockType(b.type)) {
+        allowedBlocks.push({ id: b.id, type: b.type, content: b.content });
+      }
+    }
     const existingBlocks = allowedBlocks.filter((b) => !b.id.startsWith("new-"));
     const newBlocks = allowedBlocks.filter((b) => b.id.startsWith("new-"));
 
     const existingResults = await Promise.allSettled(
       existingBlocks.map((b) => {
-        const richText = [{ type: "text", text: { content: b.content } }];
-        return client.blocks.update({
-          block_id: b.id,
-          [b.type]: { rich_text: richText },
-        } as unknown as never);
+        const richText: TextRichTextItem[] = [{ type: "text", text: { content: b.content } }];
+        return client.blocks.update(buildBlockUpdatePayload(b.id, b.type, richText));
       })
     );
 
@@ -756,17 +1001,11 @@ export async function updateNotionPageContent(
     }
 
     for (const b of newBlocks) {
-      const richText = [{ type: "text", text: { content: b.content } }];
+      const richText: TextRichTextItem[] = [{ type: "text", text: { content: b.content } }];
       try {
         await client.blocks.children.append({
           block_id: cleanPageId,
-          children: [
-            {
-              object: "block",
-              type: b.type,
-              [b.type]: { rich_text: richText },
-            } as unknown as never,
-          ],
+          children: [buildBlockAppendChild(b.type, richText)],
         });
         updatedBlockCount++;
       } catch (err) {

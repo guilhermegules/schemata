@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "crypto";
 import { cookies } from "next/headers";
 import type { NotionCredentials } from "@/types/notion-credentials";
+import { isRecord } from "@/utils/type-guards";
 
 export const NOTION_CREDENTIALS_COOKIE_NAME = "schemata.notion-creds";
 
@@ -73,9 +74,10 @@ export function decryptNotionCredentials(
     const decrypted = Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString(
       "utf8"
     );
-    const parsed = JSON.parse(decrypted) as Partial<EncryptedCredentialsPayload>;
+    const parsed: unknown = JSON.parse(decrypted);
 
     if (
+      !isRecord(parsed) ||
       parsed.userId !== expectedUserId ||
       typeof parsed.apiKey !== "string" ||
       parsed.apiKey.length === 0

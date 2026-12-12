@@ -2,8 +2,33 @@ import { Firestore } from "@google-cloud/firestore";
 import crypto from "crypto";
 import { sanitizeAppState } from "@/lib/sanitizer";
 import type { DiagramCreateInput, DiagramDocument, DiagramUpdateInput } from "@/types/diagram";
+import { isExcalidrawElement, isRecord, parseFileRefs } from "@/utils/type-guards";
 
 const memoryDb = new Map<string, DiagramDocument>();
+
+function parseDiagramDocument(data: unknown): DiagramDocument | null {
+  if (
+    !isRecord(data) ||
+    typeof data.id !== "string" ||
+    typeof data.title !== "string" ||
+    typeof data.notionPageId !== "string" ||
+    typeof data.createdAt !== "string" ||
+    typeof data.updatedAt !== "string"
+  ) {
+    return null;
+  }
+
+  return {
+    id: data.id,
+    title: data.title,
+    notionPageId: data.notionPageId,
+    elements: Array.isArray(data.elements) ? data.elements.filter(isExcalidrawElement) : [],
+    appState: sanitizeAppState(data.appState),
+    fileRefs: parseFileRefs(data.fileRefs),
+    createdAt: data.createdAt,
+    updatedAt: data.updatedAt,
+  };
+}
 
 function getFirestoreClient(): Firestore | null {
   if (process.env.GCP_PROJECT_ID || process.env.GOOGLE_APPLICATION_CREDENTIALS) {
@@ -48,7 +73,7 @@ export async function getDiagramById(id: string): Promise<DiagramDocument | null
   if (firestore && process.env.NODE_ENV === "production") {
     const snap = await firestore.collection("diagrams").doc(id).get();
     if (!snap.exists) return null;
-    return snap.data() as DiagramDocument;
+    return parseDiagramDocument(snap.data());
   }
 
   return memoryDb.get(id) || null;
@@ -65,7 +90,7 @@ export async function getDiagramByNotionPageId(
       .limit(1)
       .get();
     if (query.empty) return null;
-    return query.docs[0].data() as DiagramDocument;
+    return parseDiagramDocument(query.docs[0].data());
   }
 
   for (const doc of memoryDb.values()) {
