@@ -17,7 +17,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="antialiased h-screen w-screen overflow-hidden">{children}</body>
+      <body className="antialiased min-h-screen w-full overflow-x-hidden">{children}</body>
     </html>
   );
 }
