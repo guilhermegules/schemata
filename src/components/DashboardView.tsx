@@ -215,64 +215,70 @@ export function DashboardView({
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {displayedPages.map((page) => (
-                <div
-                  key={page.id}
-                  className="flex flex-col justify-between rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-sm transition hover:shadow-md"
-                >
-                  <div>
-                    <div className="flex items-center gap-2 mb-2">
-                      <span className="text-xl">{page.icon || DEFAULT_PAGE_ICON}</span>
-                      <h3 className="font-semibold text-zinc-900 dark:text-zinc-100 truncate">
-                        {page.title}
-                      </h3>
+              {displayedPages.map((page) => {
+                const hasDiagramFlag =
+                  typeof page.hasExcalidrawData === "boolean"
+                    ? page.hasExcalidrawData
+                    : Boolean(page.diagramId);
+                return (
+                  <div
+                    key={page.id}
+                    className="flex flex-col justify-between rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-sm transition hover:shadow-md"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2 mb-2">
+                        <span className="text-xl">{page.icon || DEFAULT_PAGE_ICON}</span>
+                        <h3 className="font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+                          {page.title}
+                        </h3>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 mt-2">
+                        {hasDiagramFlag ? (
+                          <span className="inline-flex items-center rounded-full bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 truncate max-w-full">
+                            {page.diagramTitle || "Linked Excalidraw Diagram"}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-zinc-400">No diagram created yet</span>
+                        )}
+                      </div>
+                      <p className="mt-2 text-[11px] text-zinc-400">
+                        Edited {formatLastEditedTime(page.lastEditedTime)}
+                      </p>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2 mt-2">
-                      {page.diagramId ? (
-                        <span className="inline-flex items-center rounded-full bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 truncate max-w-full">
-                          {page.diagramTitle || "Linked Excalidraw Diagram"}
-                        </span>
-                      ) : (
-                        <span className="text-xs text-zinc-400">No diagram created yet</span>
-                      )}
-                    </div>
-                    <p className="mt-2 text-[11px] text-zinc-400">
-                      Edited {formatLastEditedTime(page.lastEditedTime)}
-                    </p>
-                  </div>
 
-                  <div className="mt-6 flex items-center justify-between gap-2 pt-4 border-t border-zinc-100 dark:border-zinc-800">
-                    <Link
-                      href={`/workspace/${page.id}`}
-                      className="inline-flex items-center justify-center rounded-md bg-zinc-900 dark:bg-zinc-100 px-3 py-1.5 text-xs font-medium text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition"
-                    >
-                      Open Workspace
-                    </Link>
-
-                    <div className="flex items-center gap-2">
-                      {page.diagramId && (
-                        <Link
-                          href={`/embed/${page.diagramId}`}
-                          target="_blank"
-                          className="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 underline"
-                        >
-                          View Embed
-                        </Link>
-                      )}
-                      <a
-                        href={page.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
-                        title="Open in Notion"
-                        aria-label={`Open ${page.title} in Notion`}
+                    <div className="mt-6 flex items-center justify-between gap-2 pt-4 border-t border-zinc-100 dark:border-zinc-800">
+                      <Link
+                        href={`/workspace/${page.id}`}
+                        className="inline-flex items-center justify-center rounded-md bg-zinc-900 dark:bg-zinc-100 px-3 py-1.5 text-xs font-medium text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition"
                       >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
+                        Open Workspace
+                      </Link>
+
+                      <div className="flex items-center gap-2">
+                        {hasDiagramFlag && (
+                          <Link
+                            href={`/embed/${page.diagramId ?? page.id}`}
+                            target="_blank"
+                            className="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 underline"
+                          >
+                            View Embed
+                          </Link>
+                        )}
+                        <a
+                          href={page.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+                          title="Open in Notion"
+                          aria-label={`Open ${page.title} in Notion`}
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>

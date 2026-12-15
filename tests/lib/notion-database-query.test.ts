@@ -88,6 +88,7 @@ describe("Notion Database Data Source API (2026-03-11)", () => {
         icon: "📐",
         lastEditedTime: "2026-12-04T21:00:00.000Z",
         url: "https://notion.so/11111111222233334444555555555555",
+        hasExcalidrawData: false,
       },
     ]);
   });
