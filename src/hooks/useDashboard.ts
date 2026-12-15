@@ -9,6 +9,7 @@ import {
   updateDashboardSettingsRequest,
 } from "@/services/dashboard-api-service";
 import type { DashboardPageItem, DashboardSettings } from "@/types/dashboard";
+import { type DashboardSortOption, sortDashboardPages } from "@/utils/dashboard-sort";
 
 export interface UseDashboardParams {
   initialPages: DashboardPageItem[];
@@ -20,6 +21,7 @@ export interface UseDashboardResult {
   displayedPages: DashboardPageItem[];
   visiblePageIds: string[] | null;
   searchQuery: string;
+  sortOption: DashboardSortOption;
   isCreateModalOpen: boolean;
   isSettingsModalOpen: boolean;
   newTitle: string;
@@ -30,6 +32,7 @@ export interface UseDashboardResult {
   isSavingSettings: boolean;
   settingsError: string | null;
   setSearchQuery: (value: string) => void;
+  setSortOption: (value: DashboardSortOption) => void;
   openCreateModal: () => void;
   closeCreateModal: () => void;
   setNewTitle: (value: string) => void;
@@ -54,6 +57,7 @@ export function useDashboard({
   );
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [sortOption, setSortOption] = useState<DashboardSortOption>("date-desc");
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
 
@@ -85,14 +89,17 @@ export function useDashboard({
   }, [router]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
-  const displayedPages = pages.filter((page) => {
-    const matchesVisibility = visiblePageIds === null || visiblePageIds.includes(page.id);
-    const matchesSearch =
-      normalizedQuery === "" ||
-      page.title.toLowerCase().includes(normalizedQuery) ||
-      Boolean(page.icon?.includes(searchQuery.trim()));
-    return matchesVisibility && matchesSearch;
-  });
+  const displayedPages = sortDashboardPages(
+    pages.filter((page) => {
+      const matchesVisibility = visiblePageIds === null || visiblePageIds.includes(page.id);
+      const matchesSearch =
+        normalizedQuery === "" ||
+        page.title.toLowerCase().includes(normalizedQuery) ||
+        Boolean(page.icon?.includes(searchQuery.trim()));
+      return matchesVisibility && matchesSearch;
+    }),
+    sortOption
+  );
 
   async function handleCreatePage(e: React.FormEvent<HTMLFormElement>): Promise<void> {
     e.preventDefault();
@@ -169,6 +176,7 @@ export function useDashboard({
     displayedPages,
     visiblePageIds,
     searchQuery,
+    sortOption,
     isCreateModalOpen,
     isSettingsModalOpen,
     newTitle,
@@ -179,6 +187,7 @@ export function useDashboard({
     isSavingSettings,
     settingsError,
     setSearchQuery,
+    setSortOption,
     openCreateModal: () => setIsCreateModalOpen(true),
     closeCreateModal: () => setIsCreateModalOpen(false),
     setNewTitle,

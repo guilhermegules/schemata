@@ -520,6 +520,29 @@ function findTitlePropertyName(properties?: RawNotionPage["properties"]): string
   return "title";
 }
 
+function hasExcalidrawDataValue(properties?: RawNotionPage["properties"]): boolean {
+  if (!properties) return false;
+  const prop = properties[EXCALIDRAW_DATA_PROPERTY];
+  if (prop?.type !== "rich_text" || !Array.isArray(prop.rich_text)) {
+    return false;
+  }
+
+  const rawJson = formatRichText(prop.rich_text).trim();
+  if (!rawJson) {
+    return false;
+  }
+
+  try {
+    const parsed = JSON.parse(rawJson) as { elements?: Array<{ isDeleted?: boolean }> };
+    if (Array.isArray(parsed?.elements)) {
+      return parsed.elements.some((el) => !el?.isDeleted);
+    }
+    return true;
+  } catch {
+    return true;
+  }
+}
+
 function mapRawPageToSummary(item: RawNotionPage): NotionPageSummary {
   return {
     id: item.id,
@@ -527,6 +550,7 @@ function mapRawPageToSummary(item: RawNotionPage): NotionPageSummary {
     icon: item.icon?.type === "emoji" ? item.icon.emoji : DEFAULT_PAGE_ICON,
     lastEditedTime: item.last_edited_time || new Date().toISOString(),
     url: item.url || `https://notion.so/${item.id}`,
+    hasExcalidrawData: hasExcalidrawDataValue(item.properties),
   };
 }
 

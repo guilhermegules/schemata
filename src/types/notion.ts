@@ -12,6 +12,7 @@ export interface NotionPageSummary {
   icon?: string;
   lastEditedTime: string;
   url: string;
+  hasExcalidrawData?: boolean;
 }
 
 export interface NotionBlockItem {
