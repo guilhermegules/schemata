@@ -81,9 +81,9 @@ export function DashboardView({
   onSaveSettings,
 }: DashboardViewProps): React.JSX.Element {
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 p-6 sm:p-8">
-      <div className="mx-auto max-w-5xl">
-        <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-200 dark:border-zinc-800 pb-5">
+    <div className="flex h-screen flex-col overflow-hidden bg-zinc-50 dark:bg-zinc-950 p-6 sm:p-8">
+      <div className="mx-auto flex h-full w-full max-w-5xl min-h-0 flex-col">
+        <header className="mb-8 flex flex-shrink-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-200 dark:border-zinc-800 pb-5">
           <div className="flex items-center gap-3">
             <Image
               src="/logo.png"
@@ -129,7 +129,7 @@ export function DashboardView({
           </div>
         </header>
 
-        <section className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <section className="mb-6 flex flex-shrink-0 flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="relative flex-1 max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
             <input
@@ -160,7 +160,7 @@ export function DashboardView({
           </div>
         </section>
 
-        <section>
+        <section className="flex-1 min-h-0 overflow-y-auto pr-1 pb-4">
           {displayedPages.length === 0 ? (
             <div className="rounded-lg border border-dashed border-zinc-300 dark:border-zinc-800 p-12 text-center">
               <p className="text-sm text-zinc-500 mb-4">No matching Notion pages found.</p>
