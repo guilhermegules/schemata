@@ -1,6 +1,15 @@
 "use client";
 
-import { Check, ExternalLink, Loader2, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import {
+  ArrowUpDown,
+  Check,
+  ExternalLink,
+  Loader2,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type React from "react";
@@ -14,6 +23,7 @@ import {
 } from "@/constants/dashboard";
 import type { SessionUser } from "@/types/auth";
 import type { DashboardPageItem } from "@/types/dashboard";
+import type { DashboardSortOption } from "@/utils/dashboard-sort";
 
 export interface DashboardViewProps {
   user?: SessionUser | null;
@@ -21,6 +31,7 @@ export interface DashboardViewProps {
   displayedPages: DashboardPageItem[];
   visiblePageIds: string[] | null;
   searchQuery: string;
+  sortOption?: DashboardSortOption;
   isCreateModalOpen: boolean;
   isSettingsModalOpen: boolean;
   newTitle: string;
@@ -31,6 +42,7 @@ export interface DashboardViewProps {
   isSavingSettings: boolean;
   settingsError: string | null;
   onSearchQueryChange: (value: string) => void;
+  onSortOptionChange?: (value: DashboardSortOption) => void;
   onOpenCreateModal: () => void;
   onCloseCreateModal: () => void;
   onNewTitleChange: (value: string) => void;
@@ -58,6 +70,7 @@ export function DashboardView({
   displayedPages,
   visiblePageIds,
   searchQuery,
+  sortOption = "date-desc",
   isCreateModalOpen,
   isSettingsModalOpen,
   newTitle,
@@ -68,6 +81,7 @@ export function DashboardView({
   isSavingSettings,
   settingsError,
   onSearchQueryChange,
+  onSortOptionChange,
   onOpenCreateModal,
   onCloseCreateModal,
   onNewTitleChange,
@@ -151,12 +165,29 @@ export function DashboardView({
             )}
           </div>
 
-          <div className="text-xs text-zinc-500">
-            Showing{" "}
-            <span className="font-semibold text-zinc-800 dark:text-zinc-200">
-              {displayedPages.length}
-            </span>{" "}
-            of {pages.length} pages
+          <div className="flex items-center justify-between sm:justify-end gap-3">
+            <div className="relative inline-flex items-center">
+              <ArrowUpDown className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-zinc-400" />
+              <select
+                value={sortOption}
+                onChange={(e) => onSortOptionChange?.(e.target.value as DashboardSortOption)}
+                aria-label="Sort pages"
+                className="appearance-none rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 pl-8 pr-7 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 shadow-sm hover:bg-zinc-50 dark:hover:bg-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-500 dark:focus:ring-zinc-400 transition cursor-pointer"
+              >
+                <option value="date-desc">Newest</option>
+                <option value="date-asc">Oldest</option>
+                <option value="title-asc">Aâ€“Z</option>
+                <option value="title-desc">Zâ€“A</option>
+              </select>
+            </div>
+
+            <div className="text-xs text-zinc-500">
+              Showing{" "}
+              <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                {displayedPages.length}
+              </span>{" "}
+              of {pages.length} pages
+            </div>
           </div>
         </section>
 

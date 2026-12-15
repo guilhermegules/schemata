@@ -22,6 +22,7 @@ export function Dashboard({
     displayedPages,
     visiblePageIds,
     searchQuery,
+    sortOption,
     isCreateModalOpen,
     isSettingsModalOpen,
     newTitle,
@@ -32,6 +33,7 @@ export function Dashboard({
     isSavingSettings,
     settingsError,
     setSearchQuery,
+    setSortOption,
     openCreateModal,
     closeCreateModal,
     setNewTitle,
@@ -52,6 +54,7 @@ export function Dashboard({
       displayedPages={displayedPages}
       visiblePageIds={visiblePageIds}
       searchQuery={searchQuery}
+      sortOption={sortOption}
       isCreateModalOpen={isCreateModalOpen}
       isSettingsModalOpen={isSettingsModalOpen}
       newTitle={newTitle}
@@ -62,6 +65,7 @@ export function Dashboard({
       isSavingSettings={isSavingSettings}
       settingsError={settingsError}
       onSearchQueryChange={setSearchQuery}
+      onSortOptionChange={setSortOption}
       onOpenCreateModal={openCreateModal}
       onCloseCreateModal={closeCreateModal}
       onNewTitleChange={setNewTitle}
