@@ -14,33 +14,11 @@ Saving a drawing and embedding it are separate actions. You can keep editing a s
 
 ## Main flow
 
-```mermaid
-flowchart TD
-    Login([GitHub OAuth]) -->|Auth.js session| Dashboard
-    subgraph App["Schemata · Next.js"]
-        Dashboard[Dashboard] -->|Open a Notion page| Workspace[Split workspace]
-        Workspace -->|Edit notes| Editor[Tiptap]
-        Workspace -->|Draw| Canvas[Excalidraw]
-        Workspace -.->|Sync Embed| Sync[Embed API]
-    end
-    subgraph Page["Notion · one page"]
-        Blocks[Page blocks]
-        Scene[Excalidraw Data]
-        Embed[Embed block]
-    end
-    Editor -->|PATCH notes| Blocks
-    Canvas -->|Autosave after 2 s| Scene
-    Sync -.->|Write URL| Embed
-    Embed -.->|Load diagram| Viewer["Schemata embed viewer"]
-    classDef app fill:#e0e7ff,stroke:#6366f1,color:#1e1b4b
-    classDef data fill:#ccfbf1,stroke:#0d9488,color:#134e4a
-    classDef optional fill:#fef3c7,stroke:#d97706,color:#78350f
-    class Dashboard,Workspace,Editor,Canvas app
-    class Scene,Blocks data
-    class Sync,Embed,Viewer optional
-```
+<p align="center">
+  <img src="docs/images/main-flow.png" width="605" alt="GitHub sign-in opens the Schemata dashboard. The workspace saves Tiptap notes and Excalidraw drawings to one Notion page. Sync Embed optionally adds a link to the viewer.">
+</p>
 
-Solid arrows show the editing flow. Dashed arrows show the optional embed. All writes pass through Schemata’s server.
+Solid arrows show the editing flow. Dashed arrows show the optional embed. All writes pass through Schemata’s server. [Mermaid source](docs/main-flow.mmd)
 
 <details>
 <summary>Components, requests, and failure modes</summary>
