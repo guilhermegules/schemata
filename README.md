@@ -1,112 +1,120 @@
-# Schemata 📐
+# Schemata
 
-> Self-hosted personal architecture documentation platform integrating Notion notes with interactive Excalidraw diagrams, engineered to run serverless on Google Cloud Platform (GCP) within Always Free tier limits.
+Schemata is a self-hosted workspace for writing architecture notes and drawing diagrams side by side. Open a Notion page, edit the text in Tiptap, and sketch the system in Excalidraw. Both the notes and the drawing live on the same Notion page.
 
----
+![Schemata showing the Vigia uptime monitoring notes on the left and an Excalidraw diagram of its workers, storage, and API on the right](docs/images/workspace.png)
 
-## 🌟 Key Features
+## How it works
 
-- **Split-Pane Developer Workspace (`/workspace/[pageId]`)**: Real-time Notion documentation reader side-by-side with interactive Excalidraw canvas.
-- **Bi-directional Notion Integration**: Reads Notion blocks (`GET /v1/blocks/{pageId}/children`) and synchronizes live Excalidraw embeds back into the Notion page with one click.
-- **Chromeless Notion Embed (`/embed/[diagramId]`)**: Zero-chrome, full-viewport Excalidraw view configured with `frame-ancestors 'self' https://www.notion.so` for direct `/embed` inside Notion notes.
-- **GCP Serverless Architecture (Always Free Limits)**:
-  - **Cloud Run**: Scales to 0 instances (`min-instances=0`) when idle.
-  - **Firestore (Native Mode)**: Persists diagram models, serialized element JSON, and sanitized visual appState.
-  - **Cloud Storage (GCS)**: Binary image asset offloader preventing Firestore documents from exceeding the 1 MiB ceiling.
-- **Security & Admin Whitelist**: Protected dashboard and mutating APIs powered by Auth.js GitHub OAuth with strict `ADMIN_EMAIL` verification.
+- **Dashboard** — Open an existing Notion page or create one for a new design.
+- **Workspace** — Edit formatted text or Markdown on the left and draw on the right. The canvas starts saving two seconds after you stop editing.
+- **Sync Embed** — Add the diagram to the Notion page body or update its existing embed. The embed points to a Schemata URL, so readers can see the drawing without opening the full workspace.
 
----
+Saving a drawing and embedding it are separate actions. You can keep editing a saved diagram without adding an embed to the page.
 
-## 🗂️ Notion Database Structure
+## Main flow
 
-Schemata stores architecture notes as pages inside a single Notion database and persists each page's linked Excalidraw canvas JSON in a dedicated text property.
+<p align="center">
+  <img src="docs/images/main-flow.png" width="605" alt="GitHub sign-in opens the Schemata dashboard. The workspace saves Tiptap notes and Excalidraw drawings to one Notion page. Sync Embed optionally adds a link to the viewer.">
+</p>
 
-### Required Database Properties
+Solid arrows show the editing flow. Dashed arrows show the optional embed. All writes pass through Schemata’s server. [Mermaid source](docs/main-flow.mmd)
 
-| Property Name           | Notion Type          | Required                      | Purpose                                                                                                                                                                                                        |
-| ----------------------- | -------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Title** (e.g. `Name`) | `Title`              | Yes                           | Standard Notion title column. Displayed as the note title in the dashboard and workspace.                                                                                                                      |
-| `Excalidraw Data`       | `Text` (`rich_text`) | Yes (for diagram persistence) | **Exact name required (case-sensitive).** Stores serialized Excalidraw scene JSON (`elements` and `appState`) split into 2,000-character rich-text chunks (up to 100 chunks / 200,000 characters per diagram). |
+<details>
+<summary>Components, requests, and failure modes</summary>
 
-### Page Metadata & Body Blocks
+| Component | Runtime | Responsibility |
+| --- | --- | --- |
+| Sign-in and dashboard | Auth.js and Next.js | Check the session and list pages in the connected Notion database. |
+| Workspace | React, Tiptap, Excalidraw | Display the page and send text and drawing changes independently. |
+| Route handlers | Next.js and the Notion SDK | Apply edits, save scenes, and create or update embed blocks. |
+| Diagram service | Node.js memory | Keep active scenes available within one server process. |
+| Notion page | Notion API | Store the notes, serialized scene, and optional viewer URL together. |
 
-- **Page Icon**: Emoji icons are read from and written to Notion pages (defaults to `📄` if unset).
-- **Editable Text Blocks**: `paragraph`, `heading_1`, `heading_2`, `heading_3`, `bulleted_list_item`, `numbered_list_item`, `to_do`, `toggle`, `quote`, `callout`, and `code`.
-- **Read-Only / Media Blocks**: `divider`, `image` (Notion-hosted or external), and `embed`.
-- **Embed Sync**: Syncing a diagram upserts an `embed` block in the page body pointing to `/embed/<diagramId>` (updating an existing `/embed/` block if present, or appending a new one).
+**Opening a page.** Without a session, Schemata redirects to sign-in. Without Notion credentials, it opens setup. When you select a page, the server fetches its blocks and scene while checking memory for an active diagram. A failed page load returns a 404.
 
-### Notion Integration Setup
+**Saving changes.** The editor sends `PATCH /api/notion/:pageId`. The canvas sends `PATCH /api/diagrams/:id` after two seconds of inactivity. The server updates memory before writing the scene to Notion. If Notion rejects the write, the in-memory drawing can be newer than the saved copy. A restart discards that temporary state.
 
-1. Create an internal integration at [developers.notion.com](https://www.notion.so/my-integrations) with **Read content**, **Update content**, and **Insert content** capabilities.
-2. Copy the integration secret into `NOTION_API_KEY`.
-3. Create (or open) your Notion database, add the `Excalidraw Data` (`Text`) property, and connect your integration via **••• → Connections → Connect to**.
-4. Copy the 32-character database ID from the database URL into `NOTION_DATABASE_ID` (hyphens optional).
-   - If `NOTION_DATABASE_ID` is omitted, listing pages falls back to Notion workspace search and creating pages uses `NOTION_PARENT_PAGE_ID` if configured.
+**Viewing an embed.** `POST /api/notion/:pageId/sync-embed` writes a link to `/embed/:pageId`. This avoids copying the drawing into the page body, but readers need a reachable Schemata server. If the viewer cannot find a diagram in memory or load it from Notion, it returns a 404.
 
----
+</details>
 
-## 🚀 Getting Started
+## Run locally
 
-### 1. Environment Configuration
+Use Node.js 22 (the version in the Dockerfile), npm, a GitHub account, and a Notion workspace where you can create an integration.
 
-Copy `.env.example` to `.env`:
+### 1. Install dependencies
 
-```bash
-cp .env.example .env
+```sh
+git clone https://github.com/guilhermegules/schemata.git
+cd schemata
+npm ci
+cp .env.example .env.local
+openssl rand -base64 32
 ```
 
-Fill in the required variables:
+Use the generated value for `AUTH_SECRET` in the next step.
 
-- `NOTION_API_KEY`: Notion Internal Integration Secret
-- `NOTION_DATABASE_ID`: Target database storing architecture notes (see [Notion Database Structure](#%EF%B8%8F-notion-database-structure))
-- `GCP_PROJECT_ID`: Google Cloud Platform Project ID
-- `GCS_BUCKET_NAME`: Bucket for binary assets
-- `AUTH_SECRET`: Random 32-character string (`openssl rand -base64 32`)
-- `AUTH_GITHUB_ID` & `AUTH_GITHUB_SECRET`: GitHub OAuth application credentials
-- `ADMIN_EMAIL`: Single allowed administrator email
+### 2. Configure GitHub sign-in
 
-### 2. Local Development
+Create a [GitHub OAuth app](https://github.com/settings/applications/new) with these local URLs.
 
-```bash
-# Install dependencies
-npm install --legacy-peer-deps
+| GitHub setting | Value |
+| --- | --- |
+| Homepage URL | `http://localhost:3000` |
+| Authorization callback URL | `http://localhost:3000/api/auth/callback/github` |
 
-# Run test suite
-npm test
+Replace the contents of `.env.local` with the following settings, substituting your own values.
 
-# Start Next.js development server
+```dotenv
+AUTH_SECRET=<generated-secret>
+AUTH_GITHUB_ID=<github-client-id>
+AUTH_GITHUB_SECRET=<github-client-secret>
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+```
+
+The example file also includes deployment settings. You can leave those out for local development. The dashboard asks each user to connect Notion after sign-in.
+
+### 3. Prepare the Notion database
+
+1. Create an [internal Notion integration](https://www.notion.so/my-integrations) with **Read content**, **Insert content**, and **Update content** permissions.
+2. Create a database or open an existing one. Keep its title column and add a **Text** property named exactly `Excalidraw Data`. Schemata writes the serialized drawing here, so leave it empty.
+3. Open the database’s **Connections** menu and add the integration.
+4. Copy the integration secret and database ID. In a database URL ending in `/<database-id>?v=<view-id>`, use the ID before `?v=`.
+
+### 4. Open your first workspace
+
+```sh
 npm run dev
 ```
 
-Visit [http://localhost:3000](http://localhost:3000).
+Open [localhost:3000](http://localhost:3000), sign in with GitHub, and enter your Notion credentials when prompted. Open a page, draw a shape, wait for autosave to finish, and reload the workspace. The shape should reappear. You can also check that the page’s `Excalidraw Data` property now contains JSON.
 
----
+If the dashboard is empty, check that the integration has access to the database and that you entered the database ID. If notes load but drawings fail to save, check the property name, type, and integration permissions.
 
-## ☁️ GCP Deployment (Cloud Run)
+## Storage and deployment
 
-Ensure `gcloud` CLI is logged in and configured:
+Schemata runs on Next.js with React and TypeScript. The [Dockerfile](Dockerfile) builds a standalone server. The [Cloud Run script](scripts/deploy-gcp.sh) provisions Google Cloud resources and deploys the service. Review its settings before running it.
 
-```bash
-chmod +x scripts/deploy-gcp.sh
-./scripts/deploy-gcp.sh
-```
+| Data | Where it lives |
+| --- | --- |
+| Notes | Notion page blocks |
+| Drawing elements and canvas state | The page’s `Excalidraw Data` property, up to 100 chunks of 2,000 characters each |
+| Active diagram records | Server memory, cleared on restart and separate for each instance |
+| Uploaded assets | Google Cloud Storage when configured in production with `GCP_PROJECT_ID`, `GCS_BUCKET_NAME`, and application credentials |
 
-### Manual CLI Commands
+Before making the service public, review these behaviors.
 
-1. **Enable GCP APIs**:
-```bash
-gcloud services enable run.googleapis.com firestore.googleapis.com storage.googleapis.com secretmanager.googleapis.com
-```
+- **Sign-in** — The current GitHub sign-in flow accepts any authenticated GitHub user. Setting `ADMIN_EMAIL` alone does not restrict access.
+- **Embeds** — The embed route allows anonymous requests. It can use a cached diagram or fall back to the server’s `NOTION_API_KEY` when user credentials are unavailable. Limit the integration’s access to pages you intend to expose.
+- **URLs** — Set `NEXT_PUBLIC_APP_URL` to the public HTTPS origin and update the GitHub callback URL to use that origin. Run **Sync Embed** again to replace local links. Readers on other devices cannot reach your localhost.
 
-2. **Deploy to Cloud Run (Always Free Configuration)**:
-```bash
-gcloud run deploy schemata \
-  --source=. \
-  --region=us-east1 \
-  --min-instances=0 \
-  --max-instances=2 \
-  --memory=512Mi \
-  --cpu=1 \
-  --port=8080 \
-  --allow-unauthenticated
-```
+## Development
+
+| Command | Purpose |
+| --- | --- |
+| `npm test` | Run the Vitest suite once |
+| `npm run typecheck` | Check TypeScript without emitting files |
+| `npm run check` | Run Biome checks |
+| `npm run build` | Build the production application |
+| `npm start` | Start the production server after building |
